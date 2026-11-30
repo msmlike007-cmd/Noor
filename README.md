@@ -1,21 +1,47 @@
-# নূরনামা — Play Store প্রস্তুতি প্যাকেজ
+# নূরনামা হোম স্ক্রিন উইজেট
 
-এই প্যাকেজে আপনার আপলোড করা Flutter সোর্স ফাইলগুলো `lib/`-এ সাজানো হয়েছে। মূল আপলোড করা ফাইলগুলো আলাদা ও অপরিবর্তিত রাখা হয়েছে।
+এই ফোল্ডারে উইজেটের সব ফাইল আছে। ধাপগুলো ক্রমানুসারে করুন।
 
-## কী আছে
-- `lib/` — অ্যাপের Dart সোর্স; `হাদিস` নামে নতুন পাঠাগার সূচি যুক্ত
-- `pubspec.yaml` — Flutter dependencies, version 2.1.1+4
-- `setup.py` — launcher assets ও Android notification configuration
-- `scripts/set_android_sdk.py` — Android compile/target SDK 36 সেট করে
-- `codemagic.yaml` — Google Play-এর জন্য signed AAB build workflow
-- `docs/` — Privacy Policy draft, Play Store listing এবং release checklist
+## ফাইলের তালিকা
+- `lib/widget_data.dart` — ফ্লাটার থেকে উইজেটে সময় ও তারিখ পাঠায়
+- `android/kotlin/com/masum/nurnama/NurNamaWidgetProvider.kt` — অ্যান্ড্রয়েড উইজেট ক্লাস
+- `android/res/layout/nurnama_widget.xml` — উইজেটের লেআউট
+- `android/res/xml/nurnama_widget_info.xml` — উইজেটের সাইজ ও সেটিংস
+- `android/manifest_snippet.xml` — AndroidManifest.xml-এ বসানোর অংশ
 
-## Codemagic build
-1. প্যাকেজটি নিজের private Git repository-তে রাখুন অথবা Codemagic-এ upload করুন।
-2. প্রকৃত Play Console account owner-এর release keystore Codemagic-এ `nurnama_keystore` নামে configure করতে হবে।
-3. Codemagic-এ `nurnama-play-store` workflow চালান।
-4. সফল হলে `build/app/outputs/bundle/release/` থেকে `.aab` artifact পাবেন।
+## ধাপ ১: প্যাকেজ যোগ করুন
+`pubspec.yaml`-এর dependencies-তে যোগ করুন:
 
-**এই ZIP-এ AAB নেই।** এই পরিবেশে Flutter/Dart SDK নেই, তাই এখানে compile বা device test করা যায়নি। Build সফল হওয়া এবং বাস্তব ফোনে পরীক্ষা করা বাধ্যতামূলক।
+```yaml
+  home_widget: ^0.6.0
+```
 
-আজানের অডিও প্যাকেজে নেই। পরে নিজের অনুমোদিত অডিও ফাইল `azan.mp3` বা `audio/azan.mp3` নামে যোগ করে rebuild করা যাবে।
+তারপর টার্মিনালে চালান: `flutter pub get`
+
+## ধাপ ২: ফ্লাটার ফাইল বসান
+`lib/widget_data.dart` ফাইলটি `lib/` ফোল্ডারে রাখুন।
+
+`main.dart`-এর `main()` ফাংশনে `await Notif.init();`-এর নিচে যোগ করুন:
+
+```dart
+await HomeWidget.setAppGroupId('com.masum.nurnama');
+updateWidgetData();
+```
+
+আর যেখানে নামাজের সময় হিসাব হয় (যেমন `resched()`-এর পরে) সেখানেও `updateWidgetData();` ডাকবেন।
+
+## ধাপ ৩: অ্যান্ড্রয়েড ফাইল বসান
+- `NurNamaWidgetProvider.kt` → `android/app/src/main/kotlin/com/masum/nurnama/` ফোল্ডারে
+- `nurnama_widget.xml` → `android/app/src/main/res/layout/` ফোল্ডারে
+- `nurnama_widget_info.xml` → `android/app/src/main/res/xml/` ফোল্ডারে
+
+## ধাপ ৪: Manifest আপডেট করুন
+`android/app/src/main/AndroidManifest.xml`-এর `<application>` ট্যাগের ভেতরে `manifest_snippet.xml`-এর কোডটি বসান।
+
+## ধাপ ৫: বিল্ড করুন
+অ্যাপ নতুন করে বিল্ড করে ফোনে ইনস্টল করুন। তারপর হোম স্ক্রিনে ফাঁকা জায়গায় চেপে ধরে "উইজেট" বেছে নূরনামা যোগ করুন।
+
+## দ্রষ্টব্য
+- উইজেট আপডেট হতে সাধারণত কয়েক মিনিট লাগে, অ্যান্ড্রয়েড এটা নিয়ন্ত্রণ করে।
+- সেকেন্ড গোনা উইজেট নেই। এখানে শুধু সময়, তারিখ আর পরের নামাজ দেখানো হবে।
+- কোডটি আমার পক্ষে সম্পূর্ণ পরীক্ষা করা সম্ভব হয়নি, তাই বিল্ড এরর এলে জানাবেন।
