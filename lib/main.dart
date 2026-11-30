@@ -27,6 +27,7 @@ part 'more_pages.dart';
 part 'quran_dua.dart';
 part 'hadith_page.dart';
 part 'settings_about.dart';
+part 'weather.dart';
 
 // ═════════════ App ═════════════
 Future<void> main() async {
