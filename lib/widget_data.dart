@@ -1,22 +1,53 @@
 part of 'main.dart';
 
+const _bnMonthsGreg = ['জানুয়ারি', 'ফেব্রুয়ারি', 'মার্চ', 'এপ্রিল', 'মে', 'জুন', 'জুলাই', 'আগস্ট', 'সেপ্টেম্বর', 'অক্টোবর', 'নভেম্বর', 'ডিসেম্বর'];
+
 Future<void> syncWidget(AppState s) async {
   try {
     final now = DateTime.now();
-    final tt = timesFor(dOnly(now), s);
-    DateTime? nx;
-    var ni = 0;
+    final today = dOnly(now);
+    final tt = timesFor(today, s);
+
+    var idx = -1;
     for (var i = 0; i < 5; i++) {
-      if (tt.five[i].isAfter(now)) {
-        nx = tt.five[i];
-        ni = i;
-        break;
-      }
+      if (!now.isBefore(tt.five[i])) idx = i;
     }
-    nx ??= tt.nextFajr;
-    await HomeWidget.saveWidgetData<String>('date', '${wdBn[now.weekday % 7]}, ${enStr(now)}');
-    await HomeWidget.saveWidgetData<String>('time', 'পরের ওয়াক্ত ${prayers[ni]}: ${fmt(nx)}');
-    await HomeWidget.saveWidgetData<String>('next', 'ইফতার: ${fmt(tt.five[3])}');
+
+    String cur;
+    DateTime start, end;
+    if (idx == -1) {
+      final y = timesFor(today.subtract(const Duration(days: 1)), s);
+      cur = 'এশা';
+      start = y.five[4];
+      end = tt.five[0];
+    } else {
+      cur = prayers[idx];
+      start = tt.five[idx];
+      end = idx < 4 ? tt.five[idx + 1] : tt.nextFajr;
+    }
+
+    final left = end.difference(now).inMinutes;
+    final lh = left ~/ 60;
+    final lm = left % 60;
+    final remain = lh > 0 ? 'বাকি ${bn(lh)} ঘণ্টা ${bn(lm)} মিনিট' : 'বাকি ${bn(lm)} মিনিট';
+
+    final w = await fetchWeather(s.lat, s.lon);
+    final wNow = w == null ? '' : 'এখন ${bn(w.temp.round())}°C';
+    var wTom = '';
+    if (w != null && w.daily.length > 1) {
+      final d = w.daily[1];
+      wTom = 'সামনে ${bn(d.minTemp.round())}–${bn(d.maxTemp.round())}°C';
+    }
+
+    final date = '${wdBn[now.weekday % 7]}, ${bn(now.day)} ${_bnMonthsGreg[now.month - 1]} ${bn(now.year)}';
+
+    await HomeWidget.saveWidgetData<String>('date', date);
+    await HomeWidget.saveWidgetData<String>('weather_now', wNow);
+    await HomeWidget.saveWidgetData<String>('weather_tomorrow', wTom);
+    await HomeWidget.saveWidgetData<String>('prayer', 'এখন $cur ওয়াক্ত চলছে');
+    await HomeWidget.saveWidgetData<String>('window', '${fmt(start)} – ${fmt(end)}');
+    await HomeWidget.saveWidgetData<String>('remain', remain);
+    await HomeWidget.saveWidgetData<String>('iftar', 'ইফতার: ${fmt(tt.five[3])}');
     await HomeWidget.updateWidget(
       androidName: 'NurNamaWidgetProvider',
       qualifiedAndroidName: 'com.masum.nurnama.NurNamaWidgetProvider',
