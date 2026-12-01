@@ -1,90 +1,23 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    android:layout_width="match_parent"
-    android:layout_height="match_parent"
-    android:orientation="vertical"
-    android:padding="10dp"
-    android:background="@drawable/widget_background">
-
-    <LinearLayout
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:orientation="horizontal"
-        android:gravity="center_vertical">
-
-        <TextView
-            android:id="@+id/widget_date"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:textColor="#0B3D2E"
-            android:textSize="12sp"
-            android:textStyle="bold" />
-
-        <LinearLayout
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:orientation="vertical"
-            android:gravity="end">
-
-            <TextView
-                android:id="@+id/widget_weather_now"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:textColor="#0B3D2E"
-                android:textSize="13sp"
-                android:textStyle="bold" />
-
-            <TextView
-                android:id="@+id/widget_weather_tomorrow"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:textColor="#3B6D11"
-                android:textSize="11sp" />
+    android:layout_width="match_parent" android:layout_height="match_parent"
+    android:orientation="vertical" android:padding="12dp" android:background="@drawable/widget_background">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical">
+        <TextView android:id="@+id/widget_date" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:textColor="#0B3D2E" android:textSize="12sp" android:textStyle="bold" />
+        <LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content" android:orientation="vertical" android:gravity="end">
+            <TextView android:id="@+id/widget_weather_now" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textColor="#0B3D2E" android:textSize="13sp" android:textStyle="bold" />
+            <TextView android:id="@+id/widget_weather_tomorrow" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textColor="#3B6D11" android:textSize="11sp" />
         </LinearLayout>
     </LinearLayout>
-
-    <LinearLayout
-        android:layout_width="match_parent"
-        android:layout_height="0dp"
-        android:layout_weight="1"
-        android:orientation="vertical"
-        android:gravity="center"
-        android:layout_marginTop="8dp"
-        android:layout_marginBottom="8dp"
-        android:padding="8dp"
-        android:background="#0B3D2E">
-
-        <TextView
-            android:id="@+id/widget_prayer"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:textColor="#FFF8E7"
-            android:textSize="14sp" />
-
-        <TextView
-            android:id="@+id/widget_window"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="2dp"
-            android:textColor="#D4AF37"
-            android:textSize="20sp"
-            android:textStyle="bold" />
-
-        <TextView
-            android:id="@+id/widget_remain"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:textColor="#CFE8DC"
-            android:textSize="12sp" />
+    <LinearLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:orientation="vertical" android:gravity="center" android:layout_marginTop="8dp" android:layout_marginBottom="7dp" android:padding="10dp" android:background="#0B3D2E">
+        <TextView android:id="@+id/widget_prayer" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textColor="#FFF8E7" android:textSize="14sp" android:textStyle="bold" />
+        <TextView android:id="@+id/widget_window" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="3dp" android:textColor="#D4AF37" android:textSize="20sp" android:textStyle="bold" />
+        <TextView android:id="@+id/widget_remain" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textColor="#CFE8DC" android:textSize="12sp" />
     </LinearLayout>
-
-    <TextView
-        android:id="@+id/widget_iftar"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:textColor="#0B3D2E"
-        android:textSize="12sp"
-        android:textStyle="bold" />
-
+    <TextView android:id="@+id/widget_iftar" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textColor="#0B3D2E" android:textSize="12sp" android:textStyle="bold" />
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:layout_marginTop="8dp" android:padding="9dp" android:background="#FFEFD0">
+        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="আজকের হাদিস" android:textColor="#72521B" android:textStyle="bold" android:textSize="12sp" />
+        <TextView android:id="@+id/widget_hadith_text" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="3dp" android:textColor="#302719" android:textSize="13sp" />
+        <TextView android:id="@+id/widget_hadith_ref" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:textColor="#72521B" android:textSize="10sp" />
+    </LinearLayout>
 </LinearLayout>

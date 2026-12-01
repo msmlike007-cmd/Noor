@@ -19,6 +19,8 @@ class NurNamaWidgetProvider : AppWidgetProvider() {
             views.setTextViewText(R.id.widget_window, prefs.getString("window", "") ?: "")
             views.setTextViewText(R.id.widget_remain, prefs.getString("remain", "") ?: "")
             views.setTextViewText(R.id.widget_iftar, prefs.getString("iftar", "") ?: "")
+            views.setTextViewText(R.id.widget_hadith_text, prefs.getString("hadith_text", "") ?: "")
+            views.setTextViewText(R.id.widget_hadith_ref, prefs.getString("hadith_ref", "") ?: "")
             manager.updateAppWidget(id, views)
         }
     }
