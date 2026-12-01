@@ -48,6 +48,16 @@ Future<void> syncWidget(AppState s) async {
     await HomeWidget.saveWidgetData<String>('window', '${fmt(start)} – ${fmt(end)}');
     await HomeWidget.saveWidgetData<String>('remain', remain);
     await HomeWidget.saveWidgetData<String>('iftar', 'ইফতার: ${fmt(tt.five[3])}');
+    // ছোট, পরিচিত হাদিসের উদ্ধৃতি: প্রতিদিন তারিখ অনুযায়ী পাল্টায়
+    const widgetHadith = [
+      ['পরিচ্ছন্নতা ঈমানের অর্ধেক।', 'সহীহ মুসলিম • ২২৩'],
+      ['যে ব্যক্তি আল্লাহ ও শেষ দিবসে বিশ্বাস করে, সে ভালো কথা বলুক অথবা চুপ থাকুক।', 'সহীহ বুখারি • ৬০১৮; সহীহ মুসলিম • ৪৭'],
+      ['কাজের ফলাফল নিয়তের ওপর নির্ভরশীল।', 'সহীহ বুখারি • ১'],
+      ['সহজ করো, কঠিন করো না; সুসংবাদ দাও, বিরক্ত করো না।', 'সহীহ বুখারি • ৬৯'],
+    ];
+    final h = widgetHadith[(now.day + now.month) % widgetHadith.length];
+    await HomeWidget.saveWidgetData<String>('hadith_text', h[0]);
+    await HomeWidget.saveWidgetData<String>('hadith_ref', h[1]);
     await HomeWidget.updateWidget(
       androidName: 'NurNamaWidgetProvider',
       qualifiedAndroidName: 'com.masum.nurnama.NurNamaWidgetProvider',

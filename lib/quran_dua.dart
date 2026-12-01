@@ -81,7 +81,7 @@ class AyahTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Card(
-      color: const Color(0xFFFFF8E8),
+      color: const Color(0xFFFFFDF6), elevation: 1,
       margin: const EdgeInsets.symmetric(vertical: 5),
       child: Padding(
         padding: const EdgeInsets.all(14),
@@ -113,12 +113,11 @@ class SurahPage extends StatelessWidget {
     return ListenableBuilder(
       listenable: s,
       builder: (_, __) => Scaffold(
-        backgroundColor: const Color(0xFFFFF5DF),
-        appBar: AppBar(backgroundColor: const Color(0xFFFFF5DF), title: Text(nm), actions: [
+        appBar: AppBar(title: Text(nm), actions: [
           IconButton(onPressed: () => s.setArSize(s.arSize - 2), icon: const Icon(Icons.text_decrease)),
           IconButton(onPressed: () => s.setArSize(s.arSize + 2), icon: const Icon(Icons.text_increase)),
         ]),
-        body: FutureBuilder<QS>(
+        body: Container(color: const Color(0xFFFFF8E7), child: FutureBuilder<QS>(
           future: Api.surah(n),
           builder: (ctx, snap) {
             if (snap.connectionState != ConnectionState.done) return const Center(child: CircularProgressIndicator());
@@ -138,10 +137,10 @@ class SurahPage extends StatelessWidget {
             return ListView(padding: const EdgeInsets.all(10), children: [
               if (bis != null) Center(child: Padding(padding: const EdgeInsets.all(8), child: Text(bis, textDirection: TextDirection.rtl, style: TextStyle(fontSize: s.arSize + 2, color: gold)))),
               for (var i = 0; i < ar0.length; i++) AyahTile(s, ar0[i], i < d.bn.length ? d.bn[i] : '', no: i + 1, ref: '$nm ($n:${i + 1})'),
-              Padding(padding: const EdgeInsets.all(12), child: Text('আরবি: উসমানি লিপি • অনুবাদ: মুহিউদ্দীন খান • সূত্র: alquran.cloud', style: TextStyle(fontSize: 11, color: mute(context)), textAlign: TextAlign.center)),
+              Padding(padding: const EdgeInsets.all(12), child: Text('আরবি: উসমানি লিপি • অনুবাদ: মুহিউদ্দীন খান • সূত্র: alquran.cloud\nবাংলা উচ্চারণ এখানে স্বয়ংক্রিয়ভাবে অনুমান করে যোগ করা হয়নি—ভুল তিলাওয়াত এড়াতে।', style: const TextStyle(fontSize: 11, color: Color(0xFF6B6254)), textAlign: TextAlign.center)),
             ]);
           },
-        ),
+        )),
       ),
     );
   }
