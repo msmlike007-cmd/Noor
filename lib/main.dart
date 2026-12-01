@@ -144,7 +144,16 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
       widget.s.refresh();
-      if (widget.s.loaded && widget.s.autoLoc) unawaited(widget.s.gps(silent: true));
+
+      // অ্যাপ আবার সামনে এলে হোম-স্ক্রিন উইজেটের তথ্যও আপডেট হবে।
+      if (widget.s.loaded) {
+        unawaited(syncWidget(widget.s));
+      }
+
+      // স্বয়ংক্রিয় লোকেশন চালু থাকলে নীরবে অবস্থান হালনাগাদ হবে।
+      if (widget.s.loaded && widget.s.autoLoc) {
+        unawaited(widget.s.gps(silent: true));
+      }
     }
   }
 
