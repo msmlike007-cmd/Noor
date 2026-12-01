@@ -44,15 +44,7 @@ workflows:
           cp widget/nurnama_widget.xml android/app/src/main/res/layout/
           mkdir -p android/app/src/main/res/xml
           cp widget/nurnama_widget_info.xml android/app/src/main/res/xml/
-          python3 - <<'EOF'
-          import re
-          p = 'android/app/src/main/AndroidManifest.xml'
-          s = open(p, encoding='utf8').read()
-          r = open('widget/manifest_snippet.xml', encoding='utf8').read()
-          r = re.sub(r'<!--.*?-->', '', r, flags=re.S).strip()
-          s = s.replace('', r + '\n', 1)
-          open(p, 'w', encoding='utf8').write(s)
-          EOF
+          python3 -c "import pathlib,re; p=pathlib.Path('android/app/src/main/AndroidManifest.xml'); s=p.read_text(encoding='utf8'); r=pathlib.Path('widget/manifest_snippet.xml').read_text(encoding='utf8'); r=re.sub(r'<!--.*?-->','',r,flags=re.S).strip(); p.write_text(s.replace('</application>', r+'\n</application>',1), encoding='utf8')"
       - name: Patch Android and make icon
         script: |
           pip3 install pillow || pip3 install --break-system-packages pillow
