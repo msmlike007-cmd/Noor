@@ -26,6 +26,17 @@ workflows:
             exit 1
           fi
       - name: Create Android project
+            - name: Create Android project
+        script: |
+          set -e
+          rm -rf /tmp/proj
+          flutter create --platforms=android --org com.masum --project-name nurnama /tmp/proj
+          echo "--- flutter create output ---"
+          find /tmp/proj/android -name AndroidManifest.xml
+          rm -rf ./android
+          cp -R /tmp/proj/android ./android
+          echo "--- copied android folder ---"
+          find ./android -name AndroidManifest.xml
         script: |
           flutter create --platforms=android --org com.masum --project-name nurnama /tmp/proj
           cp -r /tmp/proj/android ./android
