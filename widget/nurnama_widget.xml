@@ -13,11 +13,10 @@
         android:layout_height="wrap_content"
         android:format12Hour="h:mm a"
         android:format24Hour="HH:mm"
-        android:fontFamily="sans-serif-light"
         android:textColor="#FFF8E7"
         android:textSize="36sp" />
 
-    <View
+    <TextView
         android:layout_width="36dp"
         android:layout_height="2dp"
         android:layout_marginTop="4dp"
