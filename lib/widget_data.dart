@@ -1,16 +1,25 @@
-import 'package:home_widget/home_widget.dart';
+part of 'main.dart';
 
-/// উইজেটে দেখানোর ডেটা পাঠায়। নামাজের সময় হিসাবের পরে ডাকুন।
-Future<void> pushWidgetData({
-  required String timeText,
-  required String dateText,
-  required String nextPrayerText,
-}) async {
-  await HomeWidget.saveWidgetData<String>('time', timeText);
-  await HomeWidget.saveWidgetData<String>('date', dateText);
-  await HomeWidget.saveWidgetData<String>('next', nextPrayerText);
-  await HomeWidget.updateWidget(
-    androidName: 'NurNamaWidgetProvider',
-    qualifiedAndroidName: 'com.masum.nurnama.NurNamaWidgetProvider',
-  );
+Future<void> syncWidget(AppState s) async {
+  try {
+    final now = DateTime.now();
+    final tt = timesFor(dOnly(now), s);
+    DateTime? nx;
+    var ni = 0;
+    for (var i = 0; i < 5; i++) {
+      if (tt.five[i].isAfter(now)) {
+        nx = tt.five[i];
+        ni = i;
+        break;
+      }
+    }
+    nx ??= tt.nextFajr;
+    await HomeWidget.saveWidgetData<String>('date', '${wdBn[now.weekday % 7]}, ${enStr(now)}');
+    await HomeWidget.saveWidgetData<String>('time', 'পরের ওয়াক্ত ${prayers[ni]}: ${fmt(nx)}');
+    await HomeWidget.saveWidgetData<String>('next', 'ইফতার: ${fmt(tt.five[3])}');
+    await HomeWidget.updateWidget(
+      androidName: 'NurNamaWidgetProvider',
+      qualifiedAndroidName: 'com.masum.nurnama.NurNamaWidgetProvider',
+    );
+  } catch (_) {}
 }
