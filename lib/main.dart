@@ -11,6 +11,7 @@ import 'package:flutter_compass/flutter_compass.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:hijri/hijri_calendar.dart';
+import 'package:home_widget/home_widget.dart';
 import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
@@ -28,6 +29,7 @@ part 'quran_dua.dart';
 part 'hadith_page.dart';
 part 'settings_about.dart';
 part 'weather.dart';
+part 'widget_data.dart';
 
 // ═════════════ App ═════════════
 Future<void> main() async {
@@ -173,6 +175,7 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
     }
     await Notif.ask();
     await s.resched();
+    await syncWidget(s);
     s.checkUpdate();
     if (!mounted) return;
     final en = await Notif.enabled();
