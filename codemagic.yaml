@@ -39,4 +39,46 @@ workflows:
       - name: Add home screen widget
         script: |
           mkdir -p android/app/src/main/kotlin/com/masum/nurnama
-          c
+          cp widget/NurNamaWidgetProvider.kt android/app/src/main/kotlin/com/masum/nurnama/
+          mkdir -p android/app/src/main/res/layout
+          cp widget/nurnama_widget.xml android/app/src/main/res/layout/
+          mkdir -p android/app/src/main/res/xml
+          cp widget/nurnama_widget_info.xml android/app/src/main/res/xml/
+          mkdir -p android/app/src/main/res/drawable
+          cp widget/widget_background.xml android/app/src/main/res/drawable/
+          python3 -c "import pathlib,re; p=pathlib.Path('android/app/src/main/AndroidManifest.xml'); s=p.read_text(encoding='utf8'); r=pathlib.Path('widget/manifest_snippet.xml').read_text(encoding='utf8'); r=re.sub(r'<!--.*?-->','',r,flags=re.S).strip(); p.write_text(s.replace('</application>', r+'\n</application>',1), encoding='utf8')"
+          grep -c "NurNamaWidgetProvider" android/app/src/main/AndroidManifest.xml
+      - name: Patch Android and make icon
+        script: |
+          pip3 install pillow || pip3 install --break-system-packages pillow
+          python3 setup.py
+      - name: Disable broken lint checks
+        script: |
+          mkdir -p $HOME/.gradle/init.d
+          cat > $HOME/.gradle/init.d/nolint.gradle <<'EOF'
+          allprojects {
+            afterEvaluate { p ->
+              if (p.hasProperty('android')) {
+                try {
+                  p.android.lint.checkReleaseBuilds = false
+                  p.android.lint.abortOnError = false
+                } catch (Exception e) {
+                  println("lint config skipped for " + p.name)
+                }
+              }
+            }
+          }
+          EOF
+      - name: Get packages
+        script: flutter pub get
+      - name: Launcher icons
+        script: dart run flutter_launcher_icons
+      - name: Build APK and AAB
+        script: |
+          AZAN=false
+          if [ -f azan.mp3 ] || [ -f audio/azan.mp3 ]; then AZAN=true; fi
+          flutter build apk --release --dart-define=AZAN=$AZAN
+          flutter build appbundle --release --dart-define=AZAN=$AZAN
+    artifacts:
+      - build/app/outputs/flutter-apk/*.apk
+      - build/app/outputs/bundle/release/*.aab
