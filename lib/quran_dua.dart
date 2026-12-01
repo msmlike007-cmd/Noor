@@ -81,6 +81,7 @@ class AyahTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Card(
+      color: const Color(0xFFFFF8E8),
       margin: const EdgeInsets.symmetric(vertical: 5),
       child: Padding(
         padding: const EdgeInsets.all(14),
@@ -112,7 +113,8 @@ class SurahPage extends StatelessWidget {
     return ListenableBuilder(
       listenable: s,
       builder: (_, __) => Scaffold(
-        appBar: AppBar(title: Text(nm), actions: [
+        backgroundColor: const Color(0xFFFFF5DF),
+        appBar: AppBar(backgroundColor: const Color(0xFFFFF5DF), title: Text(nm), actions: [
           IconButton(onPressed: () => s.setArSize(s.arSize - 2), icon: const Icon(Icons.text_decrease)),
           IconButton(onPressed: () => s.setArSize(s.arSize + 2), icon: const Icon(Icons.text_increase)),
         ]),
