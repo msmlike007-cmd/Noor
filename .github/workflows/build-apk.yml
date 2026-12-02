@@ -7,6 +7,9 @@ on:
     branches:
       - main
 
+permissions:
+  contents: read
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -25,11 +28,27 @@ jobs:
         uses: subosito/flutter-action@v2
         with:
           channel: stable
+          cache: true
 
-      - name: Install Dependencies
+      - name: Check Project Files
+        run: |
+          test -f pubspec.yaml
+          test -f setup.py
+          test -f assets/nurnama_logo.png
+
+      - name: Generate Android Project
+        run: |
+          flutter create --platforms=android --org com.masum --project-name nurnama android
+
+      - name: Setup Android Configuration
+        run: |
+          python3 -m pip install pillow
+          python3 setup.py
+
+      - name: Get Dependencies
         run: flutter pub get
 
-      - name: Build Release APK
+      - name: Build APK
         run: flutter build apk --release
 
       - name: Upload APK
