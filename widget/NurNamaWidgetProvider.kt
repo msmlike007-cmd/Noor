@@ -16,10 +16,10 @@ import java.util.Calendar
 import java.util.TimeZone
 
 /**
- * নূরনামা হোম-স্ক্রিন উইজেট।
- * - ওয়াক্ত ও বাকি সময় উইজেট নিজেই হিসাব করে (অ্যাপ খোলা না থাকলেও)
- * - প্রতি মিনিটে ঘড়ি হালনাগাদ হয়
- * - ↻ বাটনে চাপলে আবহাওয়া তৎক্ষণাৎ নতুন করে আনা হয়
+ * নূরনামা হোম-স্ক্রিন উইজেট (ছোট, ট্রান্সপারেন্ট)।
+ * - ঘড়ি ও সেকেন্ড: TextClock নিজে থেকে চলে, রিফ্রেশ লাগে না
+ * - ওয়াক্ত, বাকি সময়, দিন/রাত: উইজেট নিজেই হিসাব করে
+ * - আবহাওয়া: প্রতি ১০ মিনিটে নিজে থেকে নতুন করে আনা হয় (ইন্টারনেট থাকলে), ↻ চাপলে তৎক্ষণাৎ
  */
 class NurNamaWidgetProvider : AppWidgetProvider() {
 
@@ -80,8 +80,8 @@ class NurNamaWidgetProvider : AppWidgetProvider() {
         val d = cal.get(Calendar.DAY_OF_MONTH)
         val dow = cal.get(Calendar.DAY_OF_WEEK) - 1 // 0 = রবিবার
 
-        // তারিখ: ইংরেজি, বাংলা (বঙ্গাব্দ) ও হিজরি/আরবি
-        views.setTextViewText(R.id.widget_date, "${WEEKDAYS_EN[dow]}, $d ${MONTHS_EN[m]} $y")
+        // তারিখ: "Wed, 2 Dec" (বছর বাদ), বাংলা ও হিজরি/আরবি একই
+        views.setTextViewText(R.id.widget_date, "${WEEKDAYS_EN[dow].take(3)}, $d ${MONTHS_EN[m].take(3)}")
         val bnDate = toBangla(y, m + 1, d)
         views.setTextViewText(
             R.id.widget_bn_date,
@@ -90,13 +90,10 @@ class NurNamaWidgetProvider : AppWidgetProvider() {
         views.setTextViewText(R.id.widget_hijri, prefs.getString("hijri_date", "") ?: "")
         views.setTextViewText(R.id.widget_hijri_ar, prefs.getString("hijri_ar", "") ?: "")
 
-        // ঘড়ি
-        val hour = cal.get(Calendar.HOUR_OF_DAY)
-        val minute = cal.get(Calendar.MINUTE)
-        views.setTextViewText(R.id.widget_clock, "${bn(h12(hour))}:${bn2(minute)}")
-        views.setTextViewText(R.id.widget_period, periodName(hour))
+        // ঘড়ির পাশে দিন/রাত (ঘড়ি নিজে TextClock, সেকেন্ডসহ চলে)
+        views.setTextViewText(R.id.widget_period, periodName(cal.get(Calendar.HOUR_OF_DAY)))
 
-        // এখনকার ওয়াক্ত ও বাকি সময়
+        // এখনকার ওয়াক্ত ও বাকি সময় (নিচে, ছোট)
         val slots = loadSlots(prefs)
         var cur = -1
         for (i in slots.indices) {
@@ -107,35 +104,42 @@ class NurNamaWidgetProvider : AppWidgetProvider() {
             val next = slots[cur + 1]
             val left = (next.ms - now) / 60_000L
             val remain = if (left >= 60) {
-                "বাকি ${bn(left / 60)} ঘণ্টা ${bn(left % 60)} মিনিট"
+                "${bn(left / 60)} ঘণ্টা ${bn(left % 60)} মিনিট"
             } else {
-                "বাকি ${bn(left)} মিনিট"
+                "${bn(left)} মিনিট"
             }
-            views.setTextViewText(R.id.widget_prayer, "এখন ${PRAYERS_BN[s.prayer]} ওয়াক্ত")
-            views.setTextViewText(R.id.widget_window, "${fmt(s.ms)} – ${fmt(next.ms)}")
-            views.setTextViewText(R.id.widget_remain, remain)
+            views.setTextViewText(R.id.widget_prayer, "এখন ${PRAYERS_BN[s.prayer]} ওয়াক্ত · বাকি $remain")
+            // স্কেল দাগ: ওয়াক্ত শুরু থেকে এখন পর্যন্ত কতটুকু গেছে (০–১০০০)
+            val total = (next.ms - s.ms).coerceAtLeast(1L)
+            val done = ((now - s.ms) * 1000L / total).coerceIn(0L, 1000L).toInt()
+            views.setProgressBar(R.id.widget_progress, 1000, done, false)
         } else {
-            views.setTextViewText(R.id.widget_prayer, "সময় হালনাগাদ হয়নি")
-            views.setTextViewText(R.id.widget_window, "অ্যাপ একবার খুলুন")
-            views.setTextViewText(R.id.widget_remain, "")
+            views.setTextViewText(R.id.widget_prayer, "অ্যাপ একবার খুলুন")
+            views.setProgressBar(R.id.widget_progress, 1000, 0, false)
         }
 
-        // আজকের ইফতার ও সাহরি শেষ
-        val todayKey = String.format("%04d%02d%02d", y, m + 1, d)
-        val iftar = slots.firstOrNull { it.dayKey == todayKey && it.prayer == 3 }
-        val sahri = slots.firstOrNull { it.dayKey == todayKey && it.prayer == 0 }
-        views.setTextViewText(R.id.widget_iftar, if (iftar != null) "ইফতার ${fmt(iftar.ms)}" else "")
-        views.setTextViewText(R.id.widget_sahri, if (sahri != null) "সাহরি শেষ ${fmt(sahri.ms)}" else "")
+        // আবহাওয়া: তাপমাত্রা, আজকের সর্বনিম্ন-সর্বোচ্চ, বৃষ্টি ও আর্দ্রতা
+        val tNow = prefs.getString("temp_now", null)?.toDoubleOrNull()
+        views.setTextViewText(R.id.widget_temp, if (tNow != null) "${bn(Math.round(tNow))}°C" else "— °C")
+        val mn = prefs.getString("tmin_today", null)?.toDoubleOrNull()
+        val mx = prefs.getString("tmax_today", null)?.toDoubleOrNull()
+        views.setTextViewText(
+            R.id.widget_minmax,
+            if (mn != null && mx != null) "${bn(Math.round(mn))}–${bn(Math.round(mx))}°" else ""
+        )
+        val rain = prefs.getString("rain_today", null)?.toDoubleOrNull()
+        val hum = prefs.getString("humid_now", null)?.toDoubleOrNull()
+        val rainLine = listOfNotNull(
+            rain?.let { "বৃষ্টি ${bn(Math.round(it))}%" },
+            hum?.let { "আর্দ্রতা ${bn(Math.round(it))}%" }
+        ).joinToString("  ·  ")
+        views.setTextViewText(R.id.widget_rain_humid, rainLine)
 
-        // আবহাওয়া
-        views.setTextViewText(R.id.widget_weather, weatherLine(prefs))
-
-        // আজকের হাদিস: প্রতিদিন বদলায়
+        // আজকের হাদিস: প্রতিদিন বদলায় (এক লাইন)
         val h = HADITHS[cal.get(Calendar.DAY_OF_YEAR) % HADITHS.size]
         views.setTextViewText(R.id.widget_hadith_text, h.first)
-        views.setTextViewText(R.id.widget_hadith_ref, h.second)
 
-        // ক্লিক: ↻ বাটন = আবহাওয়া রিফ্রেশ; বাকি জায়গায় ট্যাপ = অ্যাপ খোলে
+        // ক্লিক: ↻ = আবহাওয়া রিফ্রেশ; বাকি জায়গায় ট্যাপ = অ্যাপ খোলে
         views.setOnClickPendingIntent(R.id.widget_refresh, broadcast(context, ACTION_REFRESH, REFRESH_REQUEST))
         context.packageManager.getLaunchIntentForPackage(context.packageName)?.let { launch ->
             val pi = PendingIntent.getActivity(
@@ -154,7 +158,7 @@ class NurNamaWidgetProvider : AppWidgetProvider() {
         }
     }
 
-    // ───────── Live tick (প্রতি মিনিটে ঘড়ি ও বাকি সময় হালনাগাদ) ─────────
+    // ───────── Tick: প্রতি মিনিটে ওয়াক্ত/দিন-রাত হালনাগাদ, প্রতি ১০ মিনিটে আবহাওয়া ─────────
 
     private fun scheduleTick(context: Context) {
         val am = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
@@ -165,19 +169,22 @@ class NurNamaWidgetProvider : AppWidgetProvider() {
     // ───────── Weather (ইন্টারনেট থেকে সরাসরি) ─────────
 
     private fun weatherIsOld(context: Context): Boolean {
-        val at = prefs(context).getString("weather_at", null)?.toLongOrNull() ?: 0L
-        return System.currentTimeMillis() - at > WEATHER_MAX_AGE_MS
+        val last = prefs(context).getString("weather_try", null)?.toLongOrNull() ?: 0L
+        return System.currentTimeMillis() - last > WEATHER_MAX_AGE_MS
     }
 
     private fun fetchWeather(context: Context) {
         val prefs = prefs(context)
         val lat = prefs.getString("lat", null) ?: return
         val lon = prefs.getString("lon", null) ?: return
+        // চেষ্টার সময় সেভ হয়, যাতে ইন্টারনেট না থাকলে প্রতি মিনিটে বারবার চেষ্টা না হয়
+        prefs.edit().putString("weather_try", System.currentTimeMillis().toString()).apply()
         try {
             val url = URL(
                 "https://api.open-meteo.com/v1/forecast?latitude=$lat&longitude=$lon" +
-                    "&current=temperature_2m&daily=temperature_2m_max,temperature_2m_min" +
-                    "&timezone=auto&forecast_days=2"
+                    "&current=temperature_2m,relative_humidity_2m" +
+                    "&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max" +
+                    "&timezone=auto&forecast_days=1"
             )
             val conn = url.openConnection() as HttpURLConnection
             conn.connectTimeout = 10_000
@@ -186,14 +193,14 @@ class NurNamaWidgetProvider : AppWidgetProvider() {
                 if (conn.responseCode != 200) return
                 val body = conn.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
                 val j = JSONObject(body)
-                val temp = j.getJSONObject("current").getDouble("temperature_2m")
+                val cur = j.getJSONObject("current")
                 val daily = j.getJSONObject("daily")
-                val mins = daily.getJSONArray("temperature_2m_min")
-                val maxs = daily.getJSONArray("temperature_2m_max")
                 prefs.edit()
-                    .putString("temp_now", temp.toString())
-                    .putString("tmin_tom", mins.getDouble(1).toString())
-                    .putString("tmax_tom", maxs.getDouble(1).toString())
+                    .putString("temp_now", cur.getDouble("temperature_2m").toString())
+                    .putString("humid_now", cur.getDouble("relative_humidity_2m").toString())
+                    .putString("tmin_today", daily.getJSONArray("temperature_2m_min").getDouble(0).toString())
+                    .putString("tmax_today", daily.getJSONArray("temperature_2m_max").getDouble(0).toString())
+                    .putString("rain_today", daily.getJSONArray("precipitation_probability_max").optDouble(0, 0.0).toString())
                     .putString("weather_at", System.currentTimeMillis().toString())
                     .apply()
             } finally {
@@ -204,19 +211,6 @@ class NurNamaWidgetProvider : AppWidgetProvider() {
         }
     }
 
-    private fun weatherLine(prefs: SharedPreferences): String {
-        val t = prefs.getString("temp_now", null)?.toDoubleOrNull()
-        val mn = prefs.getString("tmin_tom", null)?.toDoubleOrNull()
-        val mx = prefs.getString("tmax_tom", null)?.toDoubleOrNull()
-        val a = if (t != null) "এখন ${bn(Math.round(t))}°C" else ""
-        val b = if (mn != null && mx != null) {
-            "আগামীকাল ${bn(Math.round(mn))}–${bn(Math.round(mx))}°C"
-        } else {
-            ""
-        }
-        return listOf(a, b).filter { it.isNotEmpty() }.joinToString("  •  ")
-    }
-
     // ───────── Helpers ─────────
 
     companion object {
@@ -224,7 +218,7 @@ class NurNamaWidgetProvider : AppWidgetProvider() {
         private const val ACTION_TICK = "com.masum.nurnama.ACTION_TICK"
         private const val REFRESH_REQUEST = 1002
         private const val TICK_REQUEST = 1001
-        private const val WEATHER_MAX_AGE_MS = 60L * 60L * 1000L
+        private const val WEATHER_MAX_AGE_MS = 10L * 60L * 1000L
         private const val PREFS = "HomeWidgetPreferences"
     }
 
@@ -240,7 +234,11 @@ class NurNamaWidgetProvider : AppWidgetProvider() {
 
     private data class Slot(val dayKey: String, val prayer: Int, val ms: Long)
 
-    /** Flutter থেকে পাঠানো ৭ দিনের ওয়াক্ত (d1..d7), সময়ানুযায়ী সাজানো। */
+    /**
+     * Flutter থেকে পাঠানো ৭ দিনের ওয়াক্ত (d1..d7)।
+     * প্রতিদিন: yyyymmdd, ফজর, যোহর, আসর, মাগরিব, এশা, সূর্যোদয়
+     * সূর্যোদয় = ইশরাকের শুরু ও ফজরের শেষ (prayer index 5)।
+     */
     private fun loadSlots(prefs: SharedPreferences): List<Slot> {
         val out = ArrayList<Slot>()
         for (k in 1..7) {
@@ -251,7 +249,6 @@ class NurNamaWidgetProvider : AppWidgetProvider() {
                 val ms = parts[p + 1].toLongOrNull() ?: continue
                 out.add(Slot(parts[0], p, ms))
             }
-            // সূর্যোদয় = ফজরের শেষ ও ইশরাকের শুরু (ফজর কখনো যোহর পর্যন্ত চলে না)
             parts.getOrNull(6)?.toLongOrNull()?.let { out.add(Slot(parts[0], 5, it)) }
         }
         out.sortBy { it.ms }
@@ -285,8 +282,6 @@ private val HADITHS = arrayOf(
 private fun bn(n: Any): String =
     n.toString().map { c -> if (c in '0'..'9') BN_DIGITS[c - '0'] else c }.joinToString("")
 
-private fun bn2(n: Int): String = bn(String.format("%02d", n))
-
 private fun h12(h: Int): Int = if (h % 12 == 0) 12 else h % 12
 
 private fun periodName(h: Int): String = when {
@@ -297,13 +292,6 @@ private fun periodName(h: Int): String = when {
     h < 17 -> "বিকাল"
     h < 19 -> "সন্ধ্যা"
     else -> "রাত"
-}
-
-/** অ্যাপের fmt() এর মতোই: "৫:১৫ ভোর" */
-private fun fmt(ms: Long): String {
-    val c = Calendar.getInstance().apply { timeInMillis = ms }
-    val h = c.get(Calendar.HOUR_OF_DAY)
-    return "${bn(h12(h))}:${bn2(c.get(Calendar.MINUTE))} ${periodName(h)}"
 }
 
 private class BnDate(val year: Int, val month: Int, val day: Int)
