@@ -103,7 +103,7 @@ class _HomeState extends State<HomePage> {
     const w = TextStyle(color: Colors.white);
     const w7 = TextStyle(color: Colors.white70, fontSize: 14);
 
-    return ListView(padding: const EdgeInsets.all(12), children: [
+    return RefreshIndicator(onRefresh: _refreshAll, child: ListView(padding: const EdgeInsets.all(12), children: [
       Container(
         padding: const EdgeInsets.fromLTRB(16, 16, 16, 18),
         decoration: BoxDecoration(gradient: const LinearGradient(colors: [green, green2]), borderRadius: BorderRadius.circular(24)),
@@ -183,7 +183,16 @@ class _HomeState extends State<HomePage> {
         child: Text('গণনা: ${s.method == 'auto' ? (inBdAt(s.lat, s.lon) ? 'করাচি' : 'মুসলিম ওয়ার্ল্ড লীগ') : s.method} পদ্ধতি, আসর: হানাফি ও আহলে হাদিস/জমহুর দুই সময়ই দেখানো হয় (অ্যালার্ম ও যোহরের শেষ সময় ${s.hanafi ? 'হানাফি' : 'আহলে হাদিস'} অনুযায়ী)। স্থানীয় ক্যালেন্ডারের সাথে ১-২ মিনিট পার্থক্য হতে পারে।',
             style: TextStyle(fontSize: 12, color: mute(context))),
       ),
-    ]);
+    ]));
+  }
+
+  /// হোম পেজ নিচে টানলে: লোকেশন, আবহাওয়া, তারিখ ও ওয়াক্ত সব নতুন করে হালনাগাদ হয়
+  Future<void> _refreshAll() async {
+    final s = widget.s;
+    await s.refresh();
+    if (s.autoLoc) await s.gps(silent: true);
+    await syncWidget(s);
+    if (mounted) setState(() {});
   }
 }
 

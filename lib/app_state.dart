@@ -116,11 +116,14 @@ class AppState extends ChangeNotifier {
         warn('লোকেশনের অনুমতি দিন, অথবা সেটিংসে জেলা বেছে নিন');
         return;
       }
-      Position? pos;
-      try {
-        pos = await Geolocator.getCurrentPosition(desiredAccuracy: LocationAccuracy.low, timeLimit: const Duration(seconds: 25));
-      } catch (_) {
-        pos = await Geolocator.getLastKnownPosition();
+      // সাম্প্রতিক জানা অবস্থান থাকলে আগে সেটাই নেওয়া হয়, না হলে নতুন করে খোঁজা হয় (দ্রুত)
+      Position? pos = await Geolocator.getLastKnownPosition();
+      final ts = pos?.timestamp;
+      final fresh = pos != null && ts != null && DateTime.now().difference(ts).inMinutes < 20;
+      if (!fresh) {
+        try {
+          pos = await Geolocator.getCurrentPosition(desiredAccuracy: LocationAccuracy.low, timeLimit: const Duration(seconds: 12));
+        } catch (_) {}
       }
       if (pos == null) {
         warn('লোকেশন পাওয়া যায়নি, সেটিংসে জেলা বেছে নিন');
@@ -134,7 +137,13 @@ class AppState extends ChangeNotifier {
       final first = !sp.containsKey('lat');
       final moved = Geolocator.distanceBetween(lat, lon, pos.latitude, pos.longitude);
       if (first || !silent || moved > 2000) {
-        await setLoc(pos.latitude, pos.longitude, await _label(pos.latitude, pos.longitude));
+        // আগে অবস্থান সেভ হয় (স্থানের নাম ছাড়াই, দ্রুত), তারপর নাম আসলে হালনাগাদ হয়
+        final la = pos.latitude, lo = pos.longitude;
+        final quick = inBdAt(la, lo) ? nearest(la, lo).n : '${la.toStringAsFixed(2)}, ${lo.toStringAsFixed(2)}';
+        await setLoc(la, lo, quick);
+        unawaited(_label(la, lo).then((nm) async {
+          if (nm != quick && lat == la && lon == lo) await setLoc(la, lo, nm);
+        }));
       } else {
         notifyListeners();
       }
