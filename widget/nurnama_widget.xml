@@ -2,13 +2,14 @@
 
 <LinearLayout
     xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/widget_root"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:orientation="vertical"
-    android:padding="12dp"
+    android:padding="8dp"
     android:background="@drawable/widget_background">
 
-    <!-- তারিখ ও রিফ্রেশ -->
+    <!-- উপরের সারি: তারিখ, ঘড়ি ও রিফ্রেশ -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
@@ -30,111 +31,157 @@
                 android:textStyle="bold"/>
 
             <TextView
-                android:id="@+id/widget_hijri"
+                android:id="@+id/widget_bn_date"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:textColor="#72521B"
-                android:textSize="12sp"
+                android:textColor="#0B3D2E"
+                android:textSize="11sp"/>
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:gravity="center_vertical">
+
+            <TextView
+                android:id="@+id/widget_clock"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:textColor="#0B3D2E"
+                android:textSize="20sp"
                 android:textStyle="bold"/>
 
             <TextView
-                android:id="@+id/widget_hijri_ar"
+                android:id="@+id/widget_period"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
+                android:layout_marginStart="4dp"
                 android:textColor="#72521B"
-                android:textSize="13sp"/>
+                android:textSize="11sp"
+                android:textStyle="bold"/>
         </LinearLayout>
 
         <TextView
             android:id="@+id/widget_refresh"
-            android:layout_width="44dp"
-            android:layout_height="44dp"
+            android:layout_width="30dp"
+            android:layout_height="30dp"
+            android:layout_marginStart="6dp"
             android:gravity="center"
             android:text="↻"
             android:textColor="#0B3D2E"
-            android:textSize="26sp"
+            android:textSize="18sp"
+            android:textStyle="bold"
             android:contentDescription="উইজেট আপডেট করুন"
             android:background="#FFEFD0"/>
 
     </LinearLayout>
 
-    <!-- আবহাওয়া -->
+    <!-- হিজরি ও আরবি তারিখ -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal"
+        android:layout_marginTop="2dp">
+
+        <TextView
+            android:id="@+id/widget_hijri"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:textColor="#72521B"
+            android:textSize="11sp"
+            android:textStyle="bold"/>
+
+        <TextView
+            android:id="@+id/widget_hijri_ar"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:textColor="#72521B"
+            android:textSize="12sp"/>
+    </LinearLayout>
+
+    <!-- আবহাওয়া -->
+    <TextView
+        android:id="@+id/widget_weather"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="4dp"
+        android:textColor="#3B6D11"
+        android:textSize="11sp"
+        android:textStyle="bold"/>
+
+    <!-- এখনকার ওয়াক্ত -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="vertical"
-        android:gravity="end">
-
-        <TextView
-            android:id="@+id/widget_weather_now"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:textColor="#0B3D2E"
-            android:textSize="13sp"
-            android:textStyle="bold"/>
-
-        <TextView
-            android:id="@+id/widget_weather_tomorrow"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:textColor="#3B6D11"
-            android:textSize="11sp"/>
-    </LinearLayout>
-
-    <!-- নামাজের সময় -->
-    <LinearLayout
-        android:layout_width="match_parent"
-        android:layout_height="0dp"
-        android:layout_weight="1"
-        android:orientation="vertical"
         android:gravity="center"
-        android:layout_marginTop="8dp"
-        android:layout_marginBottom="7dp"
-        android:padding="10dp"
-        android:background="#0B3D2E">
+        android:layout_marginTop="6dp"
+        android:padding="8dp"
+        android:background="@drawable/widget_card_green">
 
         <TextView
             android:id="@+id/widget_prayer"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:textColor="#FFF8E7"
-            android:textSize="14sp"
+            android:textSize="12sp"
             android:textStyle="bold"/>
 
         <TextView
             android:id="@+id/widget_window"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="3dp"
+            android:layout_marginTop="2dp"
             android:textColor="#D4AF37"
-            android:textSize="20sp"
+            android:textSize="18sp"
             android:textStyle="bold"/>
 
         <TextView
             android:id="@+id/widget_remain"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
+            android:layout_marginTop="2dp"
             android:textColor="#CFE8DC"
-            android:textSize="12sp"/>
+            android:textSize="11sp"/>
     </LinearLayout>
 
-    <!-- ইফতার -->
-    <TextView
-        android:id="@+id/widget_iftar"
-        android:layout_width="wrap_content"
+    <!-- ইফতার ও সাহরি শেষ (ছোট করে পাশাপাশি) -->
+    <LinearLayout
+        android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:textColor="#0B3D2E"
-        android:textSize="12sp"
-        android:textStyle="bold"/>
+        android:orientation="horizontal"
+        android:layout_marginTop="6dp">
 
-    <!-- হাদিস -->
+        <TextView
+            android:id="@+id/widget_iftar"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:textColor="#0B3D2E"
+            android:textSize="11sp"
+            android:textStyle="bold"/>
+
+        <TextView
+            android:id="@+id/widget_sahri"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:gravity="end"
+            android:textColor="#0B3D2E"
+            android:textSize="11sp"
+            android:textStyle="bold"/>
+    </LinearLayout>
+
+    <!-- আজকের হাদিস (ছোট) -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="vertical"
-        android:layout_marginTop="8dp"
-        android:padding="9dp"
-        android:background="#FFEFD0">
+        android:layout_marginTop="6dp"
+        android:padding="8dp"
+        android:background="@drawable/widget_card_amber">
 
         <TextView
             android:layout_width="wrap_content"
@@ -142,23 +189,27 @@
             android:text="আজকের হাদিস"
             android:textColor="#72521B"
             android:textStyle="bold"
-            android:textSize="12sp"/>
+            android:textSize="10sp"/>
 
         <TextView
             android:id="@+id/widget_hadith_text"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="3dp"
+            android:layout_marginTop="2dp"
+            android:maxLines="1"
+            android:ellipsize="end"
             android:textColor="#302719"
-            android:textSize="13sp"/>
+            android:textSize="12sp"/>
 
         <TextView
             android:id="@+id/widget_hadith_ref"
-            android:layout_width="wrap_content"
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="4dp"
+            android:layout_marginTop="2dp"
+            android:maxLines="1"
+            android:ellipsize="end"
             android:textColor="#72521B"
-            android:textSize="10sp"/>
+            android:textSize="9sp"/>
     </LinearLayout>
 
 </LinearLayout>
