@@ -251,6 +251,8 @@ class NurNamaWidgetProvider : AppWidgetProvider() {
                 val ms = parts[p + 1].toLongOrNull() ?: continue
                 out.add(Slot(parts[0], p, ms))
             }
+            // সূর্যোদয় = ফজরের শেষ ও ইশরাকের শুরু (ফজর কখনো যোহর পর্যন্ত চলে না)
+            parts.getOrNull(6)?.toLongOrNull()?.let { out.add(Slot(parts[0], 5, it)) }
         }
         out.sortBy { it.ms }
         return out
@@ -259,7 +261,7 @@ class NurNamaWidgetProvider : AppWidgetProvider() {
 
 // ───────── Shared text/date helpers ─────────
 
-private val PRAYERS_BN = arrayOf("ফজর", "যোহর", "আসর", "মাগরিব", "এশা")
+private val PRAYERS_BN = arrayOf("ফজর", "যোহর", "আসর", "মাগরিব", "এশা", "ইশরাক")
 private const val BN_DIGITS = "০১২৩৪৫৬৭৮৯"
 private val WEEKDAYS_EN = arrayOf("Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday")
 private val MONTHS_EN = arrayOf(
