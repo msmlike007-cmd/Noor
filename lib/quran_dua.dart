@@ -80,21 +80,24 @@ class AyahTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // ডার্ক মোডে কার্ড ও লেখার রঙ আলাদাভাবে ঠিক করা হয়, যাতে লেখা পড়া যায়
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final ink = dark ? const Color(0xFFF3EFE4) : const Color(0xFF1F1B14);
     return Card(
-      color: const Color(0xFFFFFDF6), elevation: 1,
+      color: dark ? const Color(0xFF1E2B24) : const Color(0xFFFFFDF6), elevation: 1,
       margin: const EdgeInsets.symmetric(vertical: 5),
       child: Padding(
         padding: const EdgeInsets.all(14),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           if (no != null) Align(alignment: Alignment.centerLeft, child: CircleAvatar(radius: 13, backgroundColor: green2, child: Text(bn(no!), style: const TextStyle(color: Colors.white, fontSize: 11)))),
           const SizedBox(height: 6),
-          SelectableText(arText, textAlign: TextAlign.right, textDirection: TextDirection.rtl, style: TextStyle(fontSize: s.arSize, height: 1.9)),
+          SelectableText(arText, textAlign: TextAlign.right, textDirection: TextDirection.rtl, style: TextStyle(fontSize: s.arSize, height: 1.9, color: ink)),
           if (ucc.isNotEmpty) ...[
             const SizedBox(height: 6),
-            SelectableText('উচ্চারণ: $ucc', style: TextStyle(fontSize: 15, height: 1.6, color: pri(context))),
+            SelectableText('উচ্চারণ: $ucc', style: TextStyle(fontSize: 15, height: 1.6, color: dark ? const Color(0xFFE8C872) : pri(context))),
           ],
           const Divider(),
-          SelectableText(bnText, style: const TextStyle(fontSize: 16, height: 1.5)),
+          SelectableText(bnText, style: TextStyle(fontSize: 16, height: 1.5, color: ink)),
           CopyBar(ar: arText, ucc: ucc, tr: bnText, ref: ref),
         ]),
       ),
@@ -117,7 +120,7 @@ class SurahPage extends StatelessWidget {
           IconButton(onPressed: () => s.setArSize(s.arSize - 2), icon: const Icon(Icons.text_decrease)),
           IconButton(onPressed: () => s.setArSize(s.arSize + 2), icon: const Icon(Icons.text_increase)),
         ]),
-        body: Container(color: const Color(0xFFFFF8E7), child: FutureBuilder<QS>(
+        body: Container(color: Theme.of(context).brightness == Brightness.dark ? const Color(0xFF121A15) : const Color(0xFFFFF8E7), child: FutureBuilder<QS>(
           future: Api.surah(n),
           builder: (ctx, snap) {
             if (snap.connectionState != ConnectionState.done) return const Center(child: CircularProgressIndicator());
@@ -137,7 +140,7 @@ class SurahPage extends StatelessWidget {
             return ListView(padding: const EdgeInsets.all(10), children: [
               if (bis != null) Center(child: Padding(padding: const EdgeInsets.all(8), child: Text(bis, textDirection: TextDirection.rtl, style: TextStyle(fontSize: s.arSize + 2, color: gold)))),
               for (var i = 0; i < ar0.length; i++) AyahTile(s, ar0[i], i < d.bn.length ? d.bn[i] : '', no: i + 1, ref: '$nm ($n:${i + 1})'),
-              Padding(padding: const EdgeInsets.all(12), child: Text('আরবি: উসমানি লিপি • অনুবাদ: মুহিউদ্দীন খান • সূত্র: alquran.cloud\nবাংলা উচ্চারণ এখানে স্বয়ংক্রিয়ভাবে অনুমান করে যোগ করা হয়নি—ভুল তিলাওয়াত এড়াতে।', style: const TextStyle(fontSize: 11, color: Color(0xFF6B6254)), textAlign: TextAlign.center)),
+              Padding(padding: const EdgeInsets.all(12), child: Text('আরবি: উসমানি লিপি • অনুবাদ: মুহিউদ্দীন খান • সূত্র: alquran.cloud\nবাংলা উচ্চারণ এখানে স্বয়ংক্রিয়ভাবে অনুমান করে যোগ করা হয়নি—ভুল তিলাওয়াত এড়াতে।', style: TextStyle(fontSize: 11, color: mute(context)), textAlign: TextAlign.center)),
             ]);
           },
         )),
@@ -149,10 +152,11 @@ class SurahPage extends StatelessWidget {
 // ═════════════ Dua & Ruqyah (Quran + sunnah) ═════════════
 class Item {
   final String title, benefit, source;
+  final String amal; // কীভাবে আমল করতে হবে
   final List<String> refs;
   final List<String> ucc; // আয়াত অনুযায়ী বাংলা উচ্চারণ (ক্রম একই)
   final int? inlineSurah, openSurah;
-  const Item(this.title, this.benefit, this.source, {this.refs = const [], this.ucc = const [], this.inlineSurah, this.openSurah});
+  const Item(this.title, this.benefit, this.source, {this.refs = const [], this.ucc = const [], this.inlineSurah, this.openSurah, this.amal = ''});
 }
 
 class ItemCard extends StatelessWidget {
@@ -186,6 +190,7 @@ class ItemCard extends StatelessWidget {
           Text(it.title, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
           const SizedBox(height: 6),
           Text(it.benefit, style: const TextStyle(fontSize: 14, height: 1.5)),
+          if (it.amal.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 8), child: Text('আমল: ${it.amal}', style: const TextStyle(fontSize: 14, height: 1.5, fontWeight: FontWeight.w600))),
           if (it.source.isNotEmpty) Text('সূত্র: ${it.source}', style: TextStyle(fontSize: 12, color: mute(context))),
           if (hasText)
             FutureBuilder<QS>(
@@ -217,8 +222,8 @@ class ItemCard extends StatelessWidget {
 
 /// হাদিস/সুন্নাহ থেকে নেওয়া দোয়া: আরবি, উচ্চারণ ও অনুবাদ অ্যাপের ভেতরেই থাকে (অফলাইনে চলে)।
 class SItem {
-  final String group, title, benefit, source, ar, ucc, bnText;
-  const SItem(this.group, this.title, this.benefit, this.source, {required this.ar, required this.ucc, required this.bnText});
+  final String group, title, benefit, source, ar, ucc, bnText, amal;
+  const SItem(this.group, this.title, this.benefit, this.source, {required this.ar, required this.ucc, required this.bnText, this.amal = ''});
 }
 
 class SItemCard extends StatelessWidget {
@@ -236,6 +241,7 @@ class SItemCard extends StatelessWidget {
           Text(it.title, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
           const SizedBox(height: 6),
           Text(it.benefit, style: const TextStyle(fontSize: 14, height: 1.5)),
+          if (it.amal.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 8), child: Text('আমল: ${it.amal}', style: const TextStyle(fontSize: 14, height: 1.5, fontWeight: FontWeight.w600))),
           Text('সূত্র: ${it.source}', style: TextStyle(fontSize: 12, color: mute(context))),
           AyahTile(s, it.ar, it.bnText, ucc: it.ucc, ref: '${it.title} • ${it.source}'),
         ]),
@@ -305,7 +311,7 @@ const duaItems = [
 ];
 
 const ruqyahItems = [
-  Item('সূরা ফাতিহা', 'একজন সাহাবি দংশনে আক্রান্ত ব্যক্তির ওপর সূরা ফাতিহা পড়ে ঝাড়ফুঁক করেছিলেন। নবী (সা.) তা অনুমোদন করেছেন।', 'সহীহ বুখারি, সহীহ মুসলিম', inlineSurah: 1,
+  Item('সূরা ফাতিহা', 'একজন সাহাবি দংশনে আক্রান্ত ব্যক্তির ওপর সূরা ফাতিহা পড়ে ঝাড়ফুঁক করেছিলেন। নবী (সা.) তা অনুমোদন করেছেন।', 'সহীহ বুখারি, সহীহ মুসলিম', amal: 'নিয়ত করে সূরাটি পড়ে নিজের হাতে বা পানিতে ফুঁ দেওয়া, তারপর ব্যথার জায়গায় হাত বুলানো। হাদিসের ঘটনায় সাতবার পড়ার উল্লেখ আছে।', inlineSurah: 1,
       ucc: [
         'বিসমিল্লাহির রাহমানির রাহীম',
         'আলহামদু লিল্লাহি রাব্বিল আলামীন',
@@ -316,22 +322,23 @@ const ruqyahItems = [
         'সিরাতাল্লাযীনা আন\'আমতা আলাইহিম, গাইরিল মাগদূবি আলাইহিম ওয়ালাদ দ্বাল্লীন',
       ]),
   Item('আয়াতুল কুরসি', 'ঘুমানোর আগে পড়লে আল্লাহর পক্ষ থেকে একজন রক্ষক নিযুক্ত থাকেন, সকাল পর্যন্ত শয়তান কাছে আসতে পারে না।', 'সহীহ বুখারি',
+      amal: 'ফরজ নামাজের পর ও ঘুমানোর আগে পড়া। নিজে পড়ে দুই হাতে ফুঁ দিয়ে শরীরে বুলানো।',
       refs: ['2:255'],
       ucc: ['আল্লাহু লা ইলাহা ইল্লা হুওয়াল হাইয়্যুল ক্বাইয়্যূম, লা তা\'খুযুহূ সিনাতুঁও ওয়া লা নাউম, লাহূ মা ফিস সামাওয়াতি ওয়া মা ফিল আরদ, মান যাল্লাযী ইয়াশফা\'উ ইনদাহূ ইল্লা বিইযনিহ, ইয়া\'লামু মা বাইনা আইদীহিম ওয়া মা খালফাহুম, ওয়া লা ইউহীত্বূনা বিশাইয়িম মিন ইলমিহী ইল্লা বিমা শা-আ, ওয়াসি\'আ কুরসিইয়্যুহুস সামাওয়াতি ওয়াল আরদ, ওয়া লা ইয়াঊদুহূ হিফযুহুমা, ওয়া হুওয়াল আলিইয়্যুল আযীম।']),
-  Item('সূরা বাকারার শেষ দুই আয়াত', 'রাতে পড়লে তার জন্য যথেষ্ট।', 'সহীহ বুখারি, সহীহ মুসলিম',
+  Item('সূরা বাকারার শেষ দুই আয়াত', 'রাতে পড়লে তার জন্য যথেষ্ট।', 'সহীহ বুখারি, সহীহ মুসলিম', amal: 'রাতে ঘুমানোর আগে পড়া।',
       refs: ['2:285', '2:286'],
       ucc: [
         'আমানার রাসূলু বিমা উনযিলা ইলাইহি মির রাব্বিহী ওয়াল মু\'মিনূন, কুল্লুন আমানা বিল্লাহি ওয়া মালাইকাতিহী ওয়া কুতুবিহী ওয়া রুসুলিহ, লা নুফাররিকু বাইনা আহাদিম মির রুসুলিহ, ওয়া ক্বালূ সামি\'না ওয়া আত্বা\'না গুফরানাকা রাব্বানা ওয়া ইলাইকাল মাসীর।',
         'লা ইউকাল্লিফুল্লাহু নাফসান ইল্লা উসআহা, লাহা মা কাসাবাত ওয়া আলাইহা মাকতাসাবাত, রাব্বানা লা তুআখিযনা ইন নাসীনা আও আখত্বা\'না, রাব্বানা ওয়া লা তাহমিল আলাইনা ইসরান কামা হামালতাহূ আলাল্লাযীনা মিন ক্বাবলিনা, রাব্বানা ওয়া লা তুহাম্মিলনা মা লা ত্বাক্বাতা লানা বিহ, ওয়া\'ফু আন্না ওয়াগফির লানা ওয়ারহামনা, আনতা মাওলানা ফানসুরনা আলাল ক্বাওমিল কাফিরীন।',
       ]),
-  Item('সূরা ইখলাস', 'সকাল-সন্ধ্যা তিনবার করে তিন কুল পড়লে সবকিছু থেকে যথেষ্ট হয়ে যায়। ঘুমানোর আগে হাতে ফুঁ দিয়ে শরীরে হাত বুলানো নবী (সা.)-এর আমল।', 'আবু দাউদ, তিরমিযি, সহীহ বুখারি', inlineSurah: 112,
+  Item('সূরা ইখলাস', 'সকাল-সন্ধ্যা তিনবার করে তিন কুল পড়লে সবকিছু থেকে যথেষ্ট হয়ে যায়। ঘুমানোর আগে হাতে ফুঁ দিয়ে শরীরে হাত বুলানো নবী (সা.)-এর আমল।', 'আবু দাউদ, তিরমিযি, সহীহ বুখারি', amal: 'সকাল-সন্ধ্যা ও ঘুমানোর আগে তিনবার করে পড়ে দুই হাতে ফুঁ দিয়ে শরীরে বুলানো।', inlineSurah: 112,
       ucc: [
         'কুল হুওয়াল্লাহু আহাদ',
         'আল্লাহুস সামাদ',
         'লাম ইয়ালিদ ওয়া লাম ইউলাদ',
         'ওয়া লাম ইয়াকুল্লাহু কুফুওয়ান আহাদ',
       ]),
-  Item('সূরা ফালাক', 'ইখলাস, ফালাক ও নাস একসাথে সকাল-সন্ধ্যা তিনবার করে পড়ার কথা এসেছে।', 'আবু দাউদ, তিরমিযি', inlineSurah: 113,
+  Item('সূরা ফালাক', 'ইখলাস, ফালাক ও নাস একসাথে সকাল-সন্ধ্যা তিনবার করে পড়ার কথা এসেছে।', 'আবু দাউদ, তিরমিযি', amal: 'সকাল-সন্ধ্যা ও ঘুমানোর আগে তিনবার করে পড়ে দুই হাতে ফুঁ দিয়ে শরীরে বুলানো।', inlineSurah: 113,
       ucc: [
         'কুল আউযু বিরাব্বিল ফালাক্ব',
         'মিন শাররি মা খালাক্ব',
@@ -339,7 +346,7 @@ const ruqyahItems = [
         'ওয়া মিন শাররিন নাফফাসাতি ফিল উক্বাদ',
         'ওয়া মিন শাররি হাসিদিন ইযা হাসাদ',
       ]),
-  Item('সূরা নাস', 'ইখলাস, ফালাক ও নাস একসাথে সকাল-সন্ধ্যা তিনবার করে পড়ার কথা এসেছে।', 'আবু দাউদ, তিরমিযি', inlineSurah: 114,
+  Item('সূরা নাস', 'ইখলাস, ফালাক ও নাস একসাথে সকাল-সন্ধ্যা তিনবার করে পড়ার কথা এসেছে।', 'আবু দাউদ, তিরমিযি', amal: 'সকাল-সন্ধ্যা ও ঘুমানোর আগে তিনবার করে পড়ে দুই হাতে ফুঁ দিয়ে শরীরে বুলানো।', inlineSurah: 114,
       ucc: [
         'কুল আউযু বিরাব্বিন নাস',
         'মালিকিন নাস',
@@ -348,12 +355,24 @@ const ruqyahItems = [
         'আল্লাযী ইউওয়াসউইসু ফী সুদূরিন নাস',
         'মিনাল জিন্নাতি ওয়ান নাস',
       ]),
-  Item('শয়তানের কুমন্ত্রণা থেকে আশ্রয়', 'শয়তানের কুমন্ত্রণা ও তাদের উপস্থিতি থেকে আল্লাহর আশ্রয় চাওয়ার দোয়া, যা আল্লাহ তাআলা নবী (সা.)-কে শিখিয়েছেন।', 'সূরা মুমিনুন',
+  Item('সূরা কাফিরুন', 'শিরক থেকে মুক্ত থাকার ঘোষণা। হাদিসে ঘুমানোর আগে এটি ও সূরা ইখলাস পড়ার কথা এসেছে।', 'জামে তিরমিযি', amal: 'ঘুমানোর আগে পড়া।', inlineSurah: 109,
+      ucc: [
+        "কুল ইয়া আইয়্যুহাল কাফিরূন",
+        "লা আ'বুদু মা তা'বুদূন",
+        "ওয়ালা আনতুম আবিদূনা মা আ'বুদ",
+        "ওয়ালা আনা আবিদুম মা আবাদতুম",
+        "ওয়ালা আনতুম আবিদূনা মা আ'বুদ",
+        "লাকুম দীনুকুম ওয়ালিয়া দীন",
+      ]),
+  Item('শয়তানের কুমন্ত্রণা থেকে আশ্রয়','শয়তানের কুমন্ত্রণা ও তাদের উপস্থিতি থেকে আল্লাহর আশ্রয় চাওয়ার দোয়া, যা আল্লাহ তাআলা নবী (সা.)-কে শিখিয়েছেন।', 'সূরা মুমিনুন',
+      amal: 'শয়তানের কুমন্ত্রণা বা উপস্থিতি অনুভব করলে পড়া।',
       refs: ['23:97', '23:98'],
       ucc: ['ওয়া কুর রাব্বি আউযু বিকা মিন হামাযাতিশ শায়াতীন', 'ওয়া আউযু বিকা রাব্বি আই ইয়াহদুরূন']),
   Item('শয়তানের প্ররোচনায় আল্লাহর আশ্রয়', 'শয়তানের প্ররোচনা অনুভব করলে আল্লাহর কাছে আশ্রয় চাওয়ার নির্দেশ।', 'সূরা ফুসসিলাত',
+      amal: 'শয়তানের প্ররোচনা অনুভব করলে পড়া।',
       refs: ['41:36'], ucc: ['ওয়া ইম্মা ইয়ানযাগান্নাকা মিনাশ শাইত্বানি নাযগুন ফাসতাইয বিল্লাহ, ইন্নাহূ হুওয়াস সামীউল আলীম।']),
   Item('কুরআন শিফা ও রহমত', 'কুরআনকে মুমিনদের জন্য শিফা (আরোগ্য) ও রহমত বলা হয়েছে। অসুখে আল্লাহই আরোগ্য দেন।', 'সূরা বনি ইসরাইল ও সূরা শুআরা',
+      amal: 'নিয়তসহ অসুস্থ ব্যক্তির ওপর পড়া, শরীরে হাত রেখে পড়া। এটি চিকিৎসার বিকল্প নয়, ডাক্তারের চিকিৎসাও নিন।',
       refs: ['17:82', '26:80'],
       ucc: ['ওয়া নুনায্যিলু মিনাল কুরআনি মা হুওয়া শিফাউঁ ওয়া রাহমাতুল লিল মু\'মিনীনা ওয়া লা ইয়াযীদুয যালিমীনা ইল্লা খাসারা।', 'ওয়া ইযা মারিদতু ফাহুওয়া ইয়াশফীন।']),
 ];
@@ -405,6 +424,34 @@ const sunnahDuas = [
       ar: "اللَّهُمَّ إِنِّي أَعُوذُ بِكَ مِنَ الْهَمِّ وَالْحَزَنِ، وَالْعَجْزِ وَالْكَسَلِ، وَالْبُخْلِ وَالْجُبْنِ، وَضَلَعِ الدَّيْنِ، وَغَلَبَةِ الرِّجَالِ",
       ucc: "আল্লাহুম্মা ইন্নী আঊযু বিকা মিনাল হাম্মি ওয়াল হাযান, ওয়াল আজযি ওয়াল কাসাল, ওয়াল বুখলি ওয়াল জুবন, ওয়া দালা'ইদ দাইনি ওয়া গালাবাতির রিজাল।",
       bnText: "হে আল্লাহ, আমি আপনার আশ্রয় চাই দুশ্চিন্তা ও দুঃখ থেকে, অক্ষমতা ও অলসতা থেকে, কৃপণতা ও ভীরুতা থেকে, ঋণের বোঝা ও মানুষের দমন-পীড়ন থেকে।"),
+  SItem("শৌচাগার ও পবিত্রতা", "শৌচাগারে প্রবেশের দোয়া", "শৌচাগারে ঢোকার আগে এই দোয়া পড়ার নির্দেশ এসেছে।", "সহীহ বুখারি, সহীহ মুসলিম",
+      ar: "بِسْمِ اللَّهِ، اللَّهُمَّ إِنِّي أَعُوذُ بِكَ مِنَ الْخُبُثِ وَالْخَبَائِثِ",
+      ucc: "বিসমিল্লাহ, আল্লাহুম্মা ইন্নী আউযু বিকা মিনাল খুবুসি ওয়াল খাবাইস।",
+      bnText: "আল্লাহর নামে। হে আল্লাহ, আমি পুরুষ ও স্ত্রী জিন-শয়তানের অনিষ্ট থেকে আপনার আশ্রয় চাই।"),
+  SItem("শৌচাগার ও পবিত্রতা", "শৌচাগার থেকে বের হওয়ার দোয়া", "শৌচাগার থেকে বের হয়ে এই দোয়া পড়ার কথা হাদিসে এসেছে।", "আবু দাউদ, জামে তিরমিযি",
+      ar: "غُفْرَانَكَ",
+      ucc: "গুফরানাকা।",
+      bnText: "হে আল্লাহ, আমি আপনার ক্ষমা প্রার্থনা করি।"),
+  SItem("বিপদ ও দুশ্চিন্তা", "বিপদে পড়ার দোয়া (লা ইলাহা ইল্লাল্লাহ)", "বিপদ ও কষ্টের সময় নবী (সা.) এই দোয়াগুলো পড়তেন।", "সহীহ বুখারি, সহীহ মুসলিম",
+      ar: "لَا إِلَهَ إِلَّا اللَّهُ الْعَظِيمُ الْحَلِيمُ، لَا إِلَهَ إِلَّا اللَّهُ رَبُّ الْعَرْشِ الْعَظِيمِ، لَا إِلَهَ إِلَّا اللَّهُ رَبُّ السَّمَوَاتِ وَرَبُّ الْأَرْضِ وَرَبُّ الْعَرْشِ الْكَرِيمِ",
+      ucc: "লা ইলাহা ইল্লাল্লাহুল আযীমুল হালীম, লা ইলাহা ইল্লাল্লাহু রাব্বুল আরশিল আযীম, লা ইলাহা ইল্লাল্লাহু রাব্বুস সামাওয়াতি ওয়া রাব্বুল আরদি ওয়া রাব্বুল আরশিল কারীম।",
+      bnText: "আল্লাহ ছাড়া কোনো ইলাহ নেই, তিনি মহান ও সহনশীল। আল্লাহ ছাড়া কোনো ইলাহ নেই, তিনি মহান আরশের রব। আল্লাহ ছাড়া কোনো ইলাহ নেই, তিনি আসমান ও জমিনের রব এবং সম্মানিত আরশের রব।"),
+  SItem("বিপদ ও দুশ্চিন্তা", "সন্তুষ্টির দোয়া", "যে ব্যক্তি সকালে ও সন্ধ্যায় তিনবার এই দোয়া পড়বে, আল্লাহ তার ওপর সন্তুষ্ট হওয়ার কথা হাদিসে এসেছে।", "আবু দাউদ, জামে তিরমিযি (সহীহ)",
+      ar: "رَضِيتُ بِاللَّهِ رَبًّا، وَبِالْإِسْلَامِ دِينًا، وَبِمُحَمَّدٍ صَلَّى اللَّهُ عَلَيْهِ وَسَلَّمَ نَبِيًّا",
+      ucc: "রাদীতু বিল্লাহি রাব্বান, ওয়া বিল ইসলামি দীনান, ওয়া বিমুহাম্মাদিন সাল্লাল্লাহু আলাইহি ওয়া সাল্লামা নাবিয়্যা।",
+      bnText: "আমি আল্লাহকে রব হিসেবে, ইসলামকে দীন হিসেবে এবং মুহাম্মদ (সা.)-কে নবী হিসেবে পেয়ে সন্তুষ্ট।"),
+  SItem("সফর ও প্রকৃতি", "সফরের দোয়া", "সওয়ারিতে উঠে এই দোয়া পড়ার কথা হাদিসে এসেছে।", "সহীহ মুসলিম",
+      ar: "سُبْحَانَ الَّذِي سَخَّرَ لَنَا هَذَا وَمَا كُنَّا لَهُ مُقْرِنِينَ، وَإِنَّا إِلَى رَبِّنَا لَمُنْقَلِبُونَ",
+      ucc: "সুবহানাল্লাযী সাখখারা লানা হাযা ওয়া মা কুন্না লাহু মুকরিনীন, ওয়া ইন্না ইলা রাব্বিনা লামুনক্বালিবূন।",
+      bnText: "পবিত্র তিনি, যিনি এগুলো আমাদের বশীভূত করে দিয়েছেন; আমরা নিজেরা এগুলোর ওপর ক্ষমতাবান ছিলাম না। আর আমরা অবশ্যই আমাদের রবের কাছে ফিরে যাব।"),
+  SItem("সফর ও প্রকৃতি", "বজ্রপাতের সময়ের দোয়া", "বজ্রের শব্দ শুনলে এই দোয়া পড়ার কথা এসেছে।", "মুয়াত্তা ইমাম মালিক",
+      ar: "سُبْحَانَ الَّذِي يُسَبِّحُ الرَّعْدُ بِحَمْدِهِ وَالْمَلَائِكَةُ مِنْ خِيفَتِهِ",
+      ucc: "সুবহানাল্লাযী ইউসাব্বিহুর রা'দু বিহামদিহী ওয়াল মালাইকাতু মিন খীফাতিহ।",
+      bnText: "পবিত্র তিনি, বজ্র তাঁর প্রশংসায় তাসবিহ পাঠ করে, এবং ফেরেশতারাও তাঁর ভয়ে তাসবিহ পাঠ করে।"),
+  SItem("অসুস্থ ব্যক্তি", "অসুস্থ ব্যক্তিকে দেখতে গেলে", "রোগী দেখতে গিয়ে এভাবে সান্ত্বনা দেওয়ার কথা হাদিসে এসেছে।", "সহীহ বুখারি",
+      ar: "لَا بَأْسَ، طَهُورٌ إِنْ شَاءَ اللَّهُ",
+      ucc: "লা বা'সা, তাহূরুন ইন শা-আল্লাহ।",
+      bnText: "কোনো ক্ষতি নেই, ইনশাআল্লাহ এই অসুখ (গুনাহ থেকে) পবিত্রতার কারণ হবে।"),
 ];
 
 const sunnahRuqyah = [
@@ -424,7 +471,42 @@ const sunnahRuqyah = [
       ar: "أَعُوذُ بِكَلِمَاتِ اللَّهِ التَّامَّاتِ مِنْ شَرِّ مَا خَلَقَ",
       ucc: "আঊযু বিকালিমাতিল্লাহিত তাম্মাতি মিন শাররি মা খালাক্ব।",
       bnText: "আমি আল্লাহর পরিপূর্ণ বাণীসমূহের আশ্রয় চাই, তিনি যা সৃষ্টি করেছেন তার অনিষ্ট থেকে।"),
+  SItem("", "বদনজর ও শয়তান থেকে আশ্রয়", "নবী (সা.) হাসান ও হুসাইন (রা.)-এর জন্য এভাবে আশ্রয় চাইতেন। নিজের ও শিশুদের জন্যও পড়া যায়।", "সহীহ বুখারি",
+      ar: "أَعُوذُ بِكَلِمَاتِ اللَّهِ التَّامَّةِ مِنْ كُلِّ شَيْطَانٍ وَهَامَّةٍ، وَمِنْ كُلِّ عَيْنٍ لَامَّةٍ",
+      ucc: "আউযু বিকালিমাতিল্লাহিত তাম্মাতি মিন কুল্লি শাইত্বানিন ওয়া হাম্মাহ, ওয়া মিন কুল্লি আইনিন লাম্মাহ।",
+      bnText: "আমি আল্লাহর পরিপূর্ণ বাণীর মাধ্যমে প্রত্যেক শয়তান ও বিষাক্ত প্রাণী থেকে এবং প্রত্যেক বদনজর থেকে আশ্রয় চাই।",
+      amal: "শিশুদের জন্য ও নিজের জন্য পড়ে ফুঁ দেওয়া যায়।"),
+  SItem("", "সন্তানের হেফাজতের দোয়া", "ইবরাহিম (আ.) ইসমাইল ও ইসহাক (আ.)-এর জন্য এভাবে আশ্রয় চাইতেন বলে হাদিসে এসেছে।", "সহীহ বুখারি",
+      ar: "أُعِيذُكُمَا بِكَلِمَاتِ اللَّهِ التَّامَّةِ مِنْ كُلِّ شَيْطَانٍ وَهَامَّةٍ، وَمِنْ كُلِّ عَيْنٍ لَامَّةٍ",
+      ucc: "উঈযুকুমা বিকালিমাতিল্লাহিত তাম্মাতি মিন কুল্লি শাইত্বানিন ওয়া হাম্মাহ, ওয়া মিন কুল্লি আইনিন লাম্মাহ।",
+      bnText: "আমি তোমাদের দুজনকে আল্লাহর পরিপূর্ণ বাণীর মাধ্যমে প্রত্যেক শয়তান ও বিষাক্ত প্রাণী থেকে এবং প্রত্যেক বদনজর থেকে আশ্রয় দিচ্ছি।",
+      amal: "সন্তানের জন্য সকাল-সন্ধ্যায় পড়ে তার ওপর ফুঁ দেওয়া যায়।"),
+  SItem("", "শয়তানের ওয়াসওয়াসা থেকে আশ্রয়", "শয়তানের কুমন্ত্রণা বা রাগ অনুভব করলে এই আশ্রয় চাওয়ার নির্দেশ এসেছে।", "সহীহ বুখারি, সহীহ মুসলিম",
+      ar: "أَعُوذُ بِاللَّهِ مِنَ الشَّيْطَانِ الرَّجِيمِ",
+      ucc: "আউযু বিল্লাহি মিনাশ শাইত্বানির রাজীম।",
+      bnText: "আমি বিতাড়িত শয়তান থেকে আল্লাহর আশ্রয় চাই।",
+      amal: "কুরআন পড়ার আগে, রাগ হলে বা মন্দ চিন্তা এলে পড়া।"),
 ];
+
+class RuqyahDetailPage extends StatelessWidget {
+  final AppState s;
+  final Item it;
+  const RuqyahDetailPage(this.s, this.it, {super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: s,
+      builder: (_, __) => Scaffold(
+        appBar: AppBar(title: Text(it.title), actions: [
+          IconButton(onPressed: () => s.setArSize(s.arSize - 2), icon: const Icon(Icons.text_decrease)),
+          IconButton(onPressed: () => s.setArSize(s.arSize + 2), icon: const Icon(Icons.text_increase)),
+        ]),
+        body: ListView(padding: const EdgeInsets.all(12), children: [ItemCard(s, it)]),
+      ),
+    );
+  }
+}
 
 class DuaPage extends StatelessWidget {
   final AppState s;
@@ -461,7 +543,18 @@ class RuqyahPage extends StatelessWidget {
           ),
         ),
         Padding(padding: const EdgeInsets.symmetric(vertical: 6), child: Text('বাংলা উচ্চারণ আনুমানিক; সঠিক তিলাওয়াত যোগ্য ওস্তাদের কাছে শিখে নিন।', style: TextStyle(fontSize: 12, color: mute(context)))),
-        for (final it in ruqyahItems) ItemCard(s, it),
+        const Padding(padding: EdgeInsets.only(top: 14, bottom: 4), child: Text('কুরআনের রুকইয়াহ (সূরা ও আয়াত)', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700))),
+        // প্রতিটি সূরা/আয়াত-গুচ্ছ আলাদা ফোল্ডারের মতো, ট্যাপ করলে নিজের পেজে খুলবে
+        for (final it in ruqyahItems)
+          Card(
+            child: ListTile(
+              leading: const Icon(Icons.folder_open_outlined),
+              title: Text(it.title, style: const TextStyle(fontWeight: FontWeight.w700)),
+              subtitle: Text(it.benefit, maxLines: 2, overflow: TextOverflow.ellipsis),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => RuqyahDetailPage(s, it))),
+            ),
+          ),
         const Padding(padding: EdgeInsets.only(top: 18, bottom: 4), child: Text('সুন্নাহ থেকে রুকইয়াহ ও হেফাজত', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w700))),
         Text(sunnahNote, style: TextStyle(fontSize: 12, color: mute(context), height: 1.5)),
         ...sunnahWidgets(context, s, sunnahRuqyah, showGroups: false),

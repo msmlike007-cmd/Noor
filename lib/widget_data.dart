@@ -8,11 +8,11 @@ Future<void> syncWidget(AppState s) async {
     final today = dOnly(now);
 
     // আগের দিন থেকে পরের ৫ দিনের ওয়াক্তের সময় (মিলিসেকেন্ড)।
-    // প্রতিটি দিন: "yyyymmdd,ফজর,যোহর,আসর,মাগরিব,এশা"
+    // প্রতিটি দিন: "yyyymmdd,ফজর,যোহর,আসর,মাগরিব,এশা,সূর্যোদয়"
     for (var i = -1; i <= 5; i++) {
       final d = today.add(Duration(days: i));
       final tt = timesFor(d, s);
-      final ms = tt.five.map((t) => t.millisecondsSinceEpoch).join(',');
+      final ms = [...tt.five, tt.sunrise].map((t) => t.millisecondsSinceEpoch).join(',');
       await HomeWidget.saveWidgetData<String>('d${i + 2}', '${dateKey(d)},$ms');
     }
 
