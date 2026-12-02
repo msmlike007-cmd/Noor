@@ -1,11 +1,9 @@
-
 name: Build Noor Nama APK
 
 on:
   workflow_dispatch:
   push:
-    branches:
-      - main
+    branches: [main]
 
 permissions:
   contents: read
@@ -13,48 +11,87 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
-
     steps:
-      - name: Checkout Repository
+      - name: Checkout source
         uses: actions/checkout@v4
 
-      - name: Setup Java
+      - name: Set up Java
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
 
-      - name: Setup Flutter
+      - name: Set up Flutter
         uses: subosito/flutter-action@v2
         with:
           channel: stable
           cache: true
 
-      - name: Check Project Files
+      - name: Check required project files
         run: |
           test -f pubspec.yaml
           test -f setup.py
           test -f assets/nurnama_logo.png
+          test -f widget/NurNamaWidgetProvider.kt
+          test -f widget/nurnama_widget.xml
+          test -f widget/nurnama_widget_info.xml
 
-      - name: Generate Android Project
+      - name: Create Android project
         run: |
-          flutter create --platforms=android --org com.masum --project-name nurnama android
+          set -e
+          flutter create --platforms=android --org com.masum --project-name nurnama /tmp/nurnama_android
+          rm -rf android
+          cp -R /tmp/nurnama_android/android ./android
 
-      - name: Setup Android Configuration
+      - name: Add home screen widget
         run: |
-          python3 -m pip install pillow
+          set -e
+          mkdir -p android/app/src/main/kotlin/com/masum/nurnama
+          cp widget/NurNamaWidgetProvider.kt android/app/src/main/kotlin/com/masum/nurnama/
+          mkdir -p android/app/src/main/res/layout
+          cp widget/nurnama_widget.xml android/app/src/main/res/layout/
+          mkdir -p android/app/src/main/res/xml
+          cp widget/nurnama_widget_info.xml android/app/src/main/res/xml/
+          mkdir -p android/app/src/main/res/drawable
+          cp widget/widget_*.xml android/app/src/main/res/drawable/
+          python3 - <<'PY'
+          import pathlib, re
+          manifest = pathlib.Path("android/app/src/main/AndroidManifest.xml")
+          source = pathlib.Path("widget/manifest_snippet.xml")
+          content = manifest.read_text(encoding="utf-8")
+          snippet = re.sub(r"<!--.*?-->", "", source.read_text(encoding="utf-8"), flags=re.S).strip()
+          if "NurNamaWidgetProvider" not in content:
+              content = content.replace("</application>", snippet + "\n</application>", 1)
+          manifest.write_text(content, encoding="utf-8")
+          PY
+
+      - name: Patch Android configuration
+        run: |
+          python3 -m pip install --user pillow
           python3 setup.py
 
-      - name: Get Dependencies
+      - name: Use the supplied Noor Nama logo
+        run: |
+          set -e
+          cp assets/nurnama_logo.png assets/logo.png
+          cp assets/nurnama_logo.png assets/icon.png
+          cp assets/nurnama_logo.png assets/icon_fg.png
+
+      - name: Get Flutter packages
         run: flutter pub get
 
-      - name: Build APK
-        run: flutter build apk --release
+      - name: Generate launcher icon
+        run: dart run flutter_launcher_icons
+
+      - name: Build release APK
+        run: |
+          AZAN=false
+          if [ -f azan.mp3 ] || [ -f audio/azan.mp3 ]; then AZAN=true; fi
+          flutter build apk --release --dart-define=AZAN=$AZAN
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: Noor-Nama-APK
+          name: Noor-Nama-release-APK
           path: build/app/outputs/flutter-apk/app-release.apk
           if-no-files-found: error
-          retention-days: 7
