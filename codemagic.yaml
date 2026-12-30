@@ -5,6 +5,10 @@ workflows:
     max_build_duration: 30
     environment:
       flutter: stable
+      android_signing:
+        - nurnama_keystore
+      vars:
+        REQUIRE_KEY: "1"
     scripts:
       - name: Check source files
         script: |
@@ -43,7 +47,7 @@ workflows:
           mkdir -p android/app/src/main/res/layout
           cp widget/nurnama_widget.xml android/app/src/main/res/layout/
           mkdir -p android/app/src/main/res/xml
-          cp widget/nurnama_widget_info.xml android/app/src/main/res/xml/
+          cp widget/nurnama_widget_info*.xml android/app/src/main/res/xml/
           mkdir -p android/app/src/main/res/drawable
           cp widget/widget_*.xml android/app/src/main/res/drawable/
           python3 -c "import pathlib,re; p=pathlib.Path('android/app/src/main/AndroidManifest.xml'); s=p.read_text(encoding='utf8'); r=pathlib.Path('widget/manifest_snippet.xml').read_text(encoding='utf8'); r=re.sub(r'<!--.*?-->','',r,flags=re.S).strip(); p.write_text(s.replace('</application>', r+'\n</application>',1), encoding='utf8')"
@@ -77,7 +81,7 @@ workflows:
         script: |
           AZAN=false
           if [ -f azan.mp3 ] || [ -f audio/azan.mp3 ]; then AZAN=true; fi
-          flutter build apk --release --dart-define=AZAN=$AZAN
+          flutter build apk --release --target-platform android-arm,android-arm64 --dart-define=AZAN=$AZAN
           flutter build appbundle --release --dart-define=AZAN=$AZAN
     artifacts:
       - build/app/outputs/flutter-apk/*.apk

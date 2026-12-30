@@ -142,19 +142,37 @@ for name in ['build.gradle.kts', 'build.gradle']:
     g = re.sub(r'compileOptions\s*\{', lambda m: 'compileOptions {\n        ' + flag, g, count=1)
     rel = '\n            isMinifyEnabled = false\n            isShrinkResources = false' if kts else '\n            minifyEnabled false\n            shrinkResources false'
     g = re.sub(r'(buildTypes\s*\{\s*(?:getByName\("release"\)|release)\s*\{)', lambda m: m.group(1) + rel, g, count=1)
-    if os.environ.get('KS_B64'):
-        open('android/app/nurnama.jks', 'wb').write(base64.b64decode(os.environ['KS_B64']))
+    # Codemagic-এর নিজের কী (android_signing) থাকলে সেটাই, নইলে KS_B64 (GitHub Actions)
+    cm = os.environ.get('CM_KEYSTORE_PATH', '').strip()
+    ks = os.environ.get('KS_B64', '').strip()
+    if cm:
+        v_pass, v_alias, v_keypass = 'CM_KEYSTORE_PASSWORD', 'CM_KEY_ALIAS', 'CM_KEY_PASSWORD'
+    else:
+        v_pass, v_alias, v_keypass = 'KS_PASS', 'KS_ALIAS', 'KS_PASS'
+    if (cm or ks) and not all(os.environ.get(v) for v in (v_pass, v_alias, v_keypass)):
+        raise SystemExit('ERROR: keystore password or alias missing')
+    if not (cm or ks) and os.environ.get('REQUIRE_KEY'):
+        raise SystemExit('ERROR: no signing key. Check that Codemagic has a keystore with reference name "nurnama_keystore".')
+    if cm or ks:
+        if cm:
+            shutil.copy(cm, 'android/app/nurnama.jks')
+        else:
+            open('android/app/nurnama.jks', 'wb').write(base64.b64decode(ks))
         if kts:
             sc = ('signingConfigs {\n        create("release") {\n            storeFile = file("nurnama.jks")\n'
-                  '            storePassword = System.getenv("KS_PASS")\n            keyAlias = System.getenv("KS_ALIAS")\n'
-                  '            keyPassword = System.getenv("KS_PASS")\n        }\n    }\n')
+                  '            storePassword = System.getenv("__v_pass__")\n            keyAlias = System.getenv("__v_alias__")\n'
+                  '            keyPassword = System.getenv("__v_keypass__")\n        }\n    }\n')
             g = g.replace('signingConfigs.getByName("debug")', 'signingConfigs.getByName("release")')
         else:
             sc = ("signingConfigs {\n        release {\n            storeFile file('nurnama.jks')\n"
-                  "            storePassword System.getenv('KS_PASS')\n            keyAlias System.getenv('KS_ALIAS')\n"
-                  "            keyPassword System.getenv('KS_PASS')\n        }\n    }\n")
+                  "            storePassword System.getenv('__v_pass__')\n            keyAlias System.getenv('__v_alias__')\n"
+                  "            keyPassword System.getenv('__v_keypass__')\n        }\n    }\n")
             g = g.replace('signingConfigs.debug', 'signingConfigs.release')
+        sc = sc.replace('__v_pass__', v_pass).replace('__v_alias__', v_alias).replace('__v_keypass__', v_keypass)
         g = re.sub(r'android\s*\{', lambda m: m.group(0) + '\n    ' + sc, g, count=1)
+        if not re.search(r'signingConfig\s*=?\s*signingConfigs\.(release|getByName\("release"\))', g):
+            raise SystemExit('ERROR: could not apply the release signing key')
+        print('signing with permanent key')
     if re.search(r'^dependencies\s*\{', g, re.M):
         g = re.sub(r'^(dependencies\s*\{)', lambda m: m.group(1) + '\n    ' + dep, g, count=1, flags=re.M)
     else:
@@ -162,10 +180,17 @@ for name in ['build.gradle.kts', 'build.gradle']:
     open(p, 'w', encoding='utf8').write(g)
     break
 
-# ---------- Azan sound (optional) ----------
-for f in ['azan.mp3', 'audio/azan.mp3']:
-    if os.path.exists(f):
-        os.makedirs('android/app/src/main/res/raw', exist_ok=True)
-        shutil.copy(f, 'android/app/src/main/res/raw/azan.mp3')
-        break
+# ---------- Azan sounds ----------
+def first(names):
+    return next((f for f in names if os.path.exists(f)), None)
+
+azan = first(['azan.mp3', 'audio/azan.mp3'])
+if azan:
+    raw = 'android/app/src/main/res/raw'
+    os.makedirs(raw, exist_ok=True)
+    shutil.copy(azan, raw + '/azan.mp3')
+    fajr = first(['azan_fajr.mp3', 'audio/azan_fajr.mp3'])
+    if not fajr:
+        print('WARNING: azan_fajr.mp3 not found, Fajr will use the normal azan')
+    shutil.copy(fajr or azan, raw + '/azan_fajr.mp3')
 print('setup done')
