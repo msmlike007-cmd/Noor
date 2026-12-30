@@ -164,6 +164,17 @@
         android:shadowRadius="4"
         android:shadowDy="1"/>
 
+    <!-- বাকি সময়: প্রতি সেকেন্ডে নিজে থেকে কমে (Chronometer) -->
+    <Chronometer
+        android:id="@+id/widget_countdown"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:textColor="#FFFFFFFF"
+        android:textSize="11sp"
+        android:shadowColor="#80000000"
+        android:shadowRadius="4"
+        android:shadowDy="1"/>
+
     <!-- ওয়াক্তের স্কেল দাগ: যতটুকু সময় গেছে ততটুকু সাদা হবে -->
     <ProgressBar
         android:id="@+id/widget_progress"

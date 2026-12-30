@@ -8,6 +8,9 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.SharedPreferences
+import android.os.Build
+import android.os.SystemClock
+import android.view.View
 import android.widget.RemoteViews
 import org.json.JSONObject
 import java.net.HttpURLConnection
@@ -19,13 +22,16 @@ import java.util.TimeZone
  * নূরনামা হোম-স্ক্রিন উইজেট (ছোট, ট্রান্সপারেন্ট)।
  * - ঘড়ি ও সেকেন্ড: TextClock নিজে থেকে চলে, রিফ্রেশ লাগে না
  * - ওয়াক্ত, বাকি সময়, দিন/রাত: উইজেট নিজেই হিসাব করে
+ * - বাকি সময়: Chronometer প্রতি সেকেন্ডে চলে
  * - আবহাওয়া: প্রতি ১০ মিনিটে নিজে থেকে নতুন করে আনা হয় (ইন্টারনেট থাকলে), ↻ চাপলে তৎক্ষণাৎ
  */
-class NurNamaWidgetProvider : AppWidgetProvider() {
+open class NurNamaWidgetProvider : AppWidgetProvider() {
+
+    protected open val showHadith: Boolean = true
 
     override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) {
         for (id in ids) {
-            manager.updateAppWidget(id, buildViews(context))
+            manager.updateAppWidget(id, buildViews(context, showHadith))
         }
         scheduleTick(context)
     }
@@ -35,31 +41,29 @@ class NurNamaWidgetProvider : AppWidgetProvider() {
     }
 
     override fun onDisabled(context: Context) {
+        if (hasWidgets(context)) return // অন্য ধরনের উইজেটটি এখনো আছে
         val am = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
         am.cancel(broadcast(context, ACTION_TICK, TICK_REQUEST))
+        am.cancel(broadcast(context, ACTION_TICK, PRAYER_REQUEST))
     }
 
     override fun onReceive(context: Context, intent: Intent) {
         super.onReceive(context, intent)
+        val force = intent.action == ACTION_REFRESH
         when (intent.action) {
-            ACTION_REFRESH -> {
+            ACTION_REFRESH, ACTION_TICK, Intent.ACTION_BOOT_COMPLETED, Intent.ACTION_MY_PACKAGE_REPLACED,
+            Intent.ACTION_TIME_CHANGED, Intent.ACTION_TIMEZONE_CHANGED -> {
+                if (!hasWidgets(context)) return
                 val pending = goAsync()
                 Thread {
                     try {
-                        fetchWeather(context)
-                        pushAll(context)
-                    } finally {
-                        pending.finish()
-                    }
-                }.start()
-            }
-            ACTION_TICK -> {
-                val pending = goAsync()
-                Thread {
-                    try {
-                        if (weatherIsOld(context)) fetchWeather(context)
+                        // আগে সময়সূচি দেখানো হয়, তারপর ইন্টারনেট থেকে আবহাওয়া
                         pushAll(context)
                         scheduleTick(context)
+                        if (force || weatherIsOld(context)) {
+                            fetchWeather(context)
+                            pushAll(context)
+                        }
                     } finally {
                         pending.finish()
                     }
@@ -70,7 +74,7 @@ class NurNamaWidgetProvider : AppWidgetProvider() {
 
     // ───────── Rendering ─────────
 
-    private fun buildViews(context: Context): RemoteViews {
+    private fun buildViews(context: Context, withHadith: Boolean): RemoteViews {
         val views = RemoteViews(context.packageName, R.layout.nurnama_widget)
         val prefs = prefs(context)
         val now = System.currentTimeMillis()
@@ -87,8 +91,17 @@ class NurNamaWidgetProvider : AppWidgetProvider() {
             R.id.widget_bn_date,
             "${bn(bnDate.day)} ${MONTHS_BN[bnDate.month]} ${bn(bnDate.year)} বঙ্গাব্দ"
         )
-        views.setTextViewText(R.id.widget_hijri, prefs.getString("hijri_date", "") ?: "")
-        views.setTextViewText(R.id.widget_hijri_ar, prefs.getString("hijri_ar", "") ?: "")
+        val todayKey = String.format(java.util.Locale.US, "%04d%02d%02d", y, m + 1, d)
+        var hijri: List<String>? = null
+        for (k in 1..DAYS) {
+            val parts = prefs.getString("h$k", null)?.split("|") ?: continue
+            if (parts.size == 3 && parts[0] == todayKey) {
+                hijri = parts
+                break
+            }
+        }
+        views.setTextViewText(R.id.widget_hijri, hijri?.get(1) ?: "")
+        views.setTextViewText(R.id.widget_hijri_ar, hijri?.get(2) ?: "")
 
         // ঘড়ির পাশে দিন/রাত (ঘড়ি নিজে TextClock, সেকেন্ডসহ চলে)
         views.setTextViewText(R.id.widget_period, periodName(cal.get(Calendar.HOUR_OF_DAY)))
@@ -102,19 +115,28 @@ class NurNamaWidgetProvider : AppWidgetProvider() {
         if (cur >= 0 && cur + 1 < slots.size) {
             val s = slots[cur]
             val next = slots[cur + 1]
-            val left = (next.ms - now) / 60_000L
-            val remain = if (left >= 60) {
-                "${bn(left / 60)} ঘণ্টা ${bn(left % 60)} মিনিট"
+            views.setTextViewText(R.id.widget_prayer, "এখন ${PRAYERS_BN[s.prayer]} ওয়াক্ত")
+            if (Build.VERSION.SDK_INT >= 24) {
+                views.setChronometerCountDown(R.id.widget_countdown, true)
+                views.setChronometer(
+                    R.id.widget_countdown, SystemClock.elapsedRealtime() + (next.ms - now), "বাকি %s", true
+                )
+                views.setViewVisibility(R.id.widget_countdown, View.VISIBLE)
             } else {
-                "${bn(left)} মিনিট"
+                val left = (next.ms - now) / 60_000L
+                views.setTextViewText(
+                    R.id.widget_prayer,
+                    "এখন ${PRAYERS_BN[s.prayer]} ওয়াক্ত · বাকি ${bn(left / 60)} ঘণ্টা ${bn(left % 60)} মিনিট"
+                )
+                views.setViewVisibility(R.id.widget_countdown, View.GONE)
             }
-            views.setTextViewText(R.id.widget_prayer, "এখন ${PRAYERS_BN[s.prayer]} ওয়াক্ত · বাকি $remain")
             // স্কেল দাগ: ওয়াক্ত শুরু থেকে এখন পর্যন্ত কতটুকু গেছে (০–১০০০)
             val total = (next.ms - s.ms).coerceAtLeast(1L)
             val done = ((now - s.ms) * 1000L / total).coerceIn(0L, 1000L).toInt()
             views.setProgressBar(R.id.widget_progress, 1000, done, false)
         } else {
             views.setTextViewText(R.id.widget_prayer, "অ্যাপ একবার খুলুন")
+            views.setViewVisibility(R.id.widget_countdown, View.GONE)
             views.setProgressBar(R.id.widget_progress, 1000, 0, false)
         }
 
@@ -135,9 +157,14 @@ class NurNamaWidgetProvider : AppWidgetProvider() {
         ).joinToString("  ·  ")
         views.setTextViewText(R.id.widget_rain_humid, rainLine)
 
-        // আজকের হাদিস: প্রতিদিন বদলায় (এক লাইন)
-        val h = HADITHS[cal.get(Calendar.DAY_OF_YEAR) % HADITHS.size]
-        views.setTextViewText(R.id.widget_hadith_text, h.first)
+        // হাদিস: প্রতি ৫ মিনিটে পরেরটি আসে
+        if (withHadith) {
+            val h = HADITHS[((now / HADITH_EVERY_MS) % HADITHS.size).toInt()]
+            views.setTextViewText(R.id.widget_hadith_text, "${h.first} (${h.second})")
+            views.setViewVisibility(R.id.widget_hadith_text, View.VISIBLE)
+        } else {
+            views.setViewVisibility(R.id.widget_hadith_text, View.GONE)
+        }
 
         // ক্লিক: ↻ = আবহাওয়া রিফ্রেশ; বাকি জায়গায় ট্যাপ = অ্যাপ খোলে
         views.setOnClickPendingIntent(R.id.widget_refresh, broadcast(context, ACTION_REFRESH, REFRESH_REQUEST))
@@ -150,27 +177,53 @@ class NurNamaWidgetProvider : AppWidgetProvider() {
         return views
     }
 
+    private fun widgetIds(context: Context, cls: Class<*>): IntArray =
+        AppWidgetManager.getInstance(context).getAppWidgetIds(ComponentName(context, cls))
+
+    private fun hasWidgets(context: Context): Boolean =
+        widgetIds(context, NurNamaWidgetProvider::class.java).isNotEmpty() ||
+            widgetIds(context, NurNamaPlainWidgetProvider::class.java).isNotEmpty()
+
     private fun pushAll(context: Context) {
         val mgr = AppWidgetManager.getInstance(context)
-        val ids = mgr.getAppWidgetIds(ComponentName(context, NurNamaWidgetProvider::class.java))
-        for (id in ids) {
-            mgr.updateAppWidget(id, buildViews(context))
+        for (id in widgetIds(context, NurNamaWidgetProvider::class.java)) {
+            mgr.updateAppWidget(id, buildViews(context, true))
+        }
+        for (id in widgetIds(context, NurNamaPlainWidgetProvider::class.java)) {
+            mgr.updateAppWidget(id, buildViews(context, false))
         }
     }
 
-    // ───────── Tick: প্রতি মিনিটে ওয়াক্ত/দিন-রাত হালনাগাদ, প্রতি ১০ মিনিটে আবহাওয়া ─────────
+    // ───────── Tick: প্রতি মিনিটে হালনাগাদ, আর প্রতিটি ওয়াক্ত শুরুর মুহূর্তে ─────────
 
     private fun scheduleTick(context: Context) {
         val am = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
-        val nextMinute = (System.currentTimeMillis() / 60_000L + 1) * 60_000L
-        am.set(AlarmManager.RTC, nextMinute, broadcast(context, ACTION_TICK, TICK_REQUEST))
+        val now = System.currentTimeMillis()
+        val exact = Build.VERSION.SDK_INT < 31 || am.canScheduleExactAlarms()
+
+        // ফোন ঘুমিয়ে থাকলে এটি ফোনকে জাগায় না (ব্যাটারি বাঁচে), জাগলেই চলে
+        val nextMinute = (now / 60_000L + 1) * 60_000L
+        val tick = broadcast(context, ACTION_TICK, TICK_REQUEST)
+        if (exact) am.setExact(AlarmManager.RTC, nextMinute, tick) else am.set(AlarmManager.RTC, nextMinute, tick)
+
+        // নতুন ওয়াক্ত শুরু হলে ঠিক সেই সময়ে
+        val next = loadSlots(prefs(context)).firstOrNull { it.ms > now } ?: return
+        val pi = broadcast(context, ACTION_TICK, PRAYER_REQUEST)
+        if (exact && Build.VERSION.SDK_INT >= 23) {
+            am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, next.ms + 500L, pi)
+        } else {
+            am.set(AlarmManager.RTC_WAKEUP, next.ms + 500L, pi)
+        }
     }
 
     // ───────── Weather (ইন্টারনেট থেকে সরাসরি) ─────────
 
     private fun weatherIsOld(context: Context): Boolean {
-        val last = prefs(context).getString("weather_try", null)?.toLongOrNull() ?: 0L
-        return System.currentTimeMillis() - last > WEATHER_MAX_AGE_MS
+        val now = System.currentTimeMillis()
+        val ok = prefs(context).getString("weather_at", null)?.toLongOrNull() ?: 0L
+        val tried = prefs(context).getString("weather_try", null)?.toLongOrNull() ?: 0L
+        // ১০ মিনিট পুরোনো হলে আনা হয়; ব্যর্থ হলে ২ মিনিট পর আবার চেষ্টা
+        return now - ok > WEATHER_MAX_AGE_MS && now - tried > WEATHER_RETRY_MS
     }
 
     private fun fetchWeather(context: Context) {
@@ -218,6 +271,10 @@ class NurNamaWidgetProvider : AppWidgetProvider() {
         private const val ACTION_TICK = "com.masum.nurnama.ACTION_TICK"
         private const val REFRESH_REQUEST = 1002
         private const val TICK_REQUEST = 1001
+        private const val PRAYER_REQUEST = 1003
+        private const val DAYS = 45
+        private const val HADITH_EVERY_MS = 5L * 60L * 1000L
+        private const val WEATHER_RETRY_MS = 2L * 60L * 1000L
         private const val WEATHER_MAX_AGE_MS = 10L * 60L * 1000L
         private const val PREFS = "HomeWidgetPreferences"
     }
@@ -235,13 +292,13 @@ class NurNamaWidgetProvider : AppWidgetProvider() {
     private data class Slot(val dayKey: String, val prayer: Int, val ms: Long)
 
     /**
-     * Flutter থেকে পাঠানো ৭ দিনের ওয়াক্ত (d1..d7)।
+     * Flutter থেকে পাঠানো ৪৫ দিনের ওয়াক্ত (d1..d45)।
      * প্রতিদিন: yyyymmdd, ফজর, যোহর, আসর, মাগরিব, এশা, সূর্যোদয়
      * সূর্যোদয় = ইশরাকের শুরু ও ফজরের শেষ (prayer index 5)।
      */
     private fun loadSlots(prefs: SharedPreferences): List<Slot> {
         val out = ArrayList<Slot>()
-        for (k in 1..7) {
+        for (k in 1..DAYS) {
             val raw = prefs.getString("d$k", null) ?: continue
             val parts = raw.split(",")
             if (parts.size < 6) continue
@@ -269,14 +326,44 @@ private val MONTHS_BN = arrayOf(
     "বৈশাখ", "জ্যৈষ্ঠ", "আষাঢ়", "শ্রাবণ", "ভাদ্র", "আশ্বিন",
     "কার্তিক", "অগ্রহায়ণ", "পৌষ", "মাঘ", "ফাল্গুন", "চৈত্র"
 )
+// ছোট ছোট সহীহ হাদিস (ভাবানুবাদ)
 private val HADITHS = arrayOf(
-    Pair("পরিচ্ছন্নতা ঈমানের অর্ধেক।", "সহীহ মুসলিম • ২২৩"),
-    Pair(
-        "যে ব্যক্তি আল্লাহ ও শেষ দিবসে বিশ্বাস করে, সে ভালো কথা বলুক অথবা চুপ থাকুক।",
-        "সহীহ বুখারি • ৬০১৮; সহীহ মুসলিম • ৪৭"
-    ),
-    Pair("কাজের ফলাফল নিয়তের ওপর নির্ভরশীল।", "সহীহ বুখারি • ১"),
-    Pair("সহজ করো, কঠিন করো না; সুসংবাদ দাও, বিরক্ত করো না।", "সহীহ বুখারি • ৬৯")
+    Pair("সব কাজ নিয়তের ওপর নির্ভরশীল।", "বুখারি ১"),
+    Pair("পবিত্রতা ঈমানের অর্ধেক।", "মুসলিম ২২৩"),
+    Pair("ধৈর্য হলো আলো।", "মুসলিম ২২৩"),
+    Pair("রাগ করো না।", "বুখারি ৬১১৬"),
+    Pair("দ্বীন হলো কল্যাণ কামনা।", "মুসলিম ৫৫"),
+    Pair("লজ্জা ঈমানের অংশ।", "বুখারি ২৪"),
+    Pair("ভালো কথাও সদকা।", "বুখারি ২৯৮৯"),
+    Pair("প্রতিটি ভালো কাজ সদকা।", "বুখারি ৬০২১"),
+    Pair("সহজ করো, কঠিন করো না।", "বুখারি ৬৯"),
+    Pair("ভালো কথা বলো, নয়তো চুপ থাকো।", "বুখারি ৬০১৮"),
+    Pair("যে কুরআন শেখে ও শেখায়, সে-ই উত্তম।", "বুখারি ৫০২৭"),
+    Pair("যার হাত ও জিহ্বা থেকে অন্যরা নিরাপদ, সে-ই মুসলিম।", "বুখারি ১০"),
+    Pair("যে দয়া করে না, সে দয়া পায় না।", "বুখারি ৫৯৯৭"),
+    Pair("আত্মীয়তা ছিন্নকারী জান্নাতে যাবে না।", "বুখারি ৫৯৮৪"),
+    Pair("চোগলখোর জান্নাতে যাবে না।", "মুসলিম ১০৫"),
+    Pair("রাগের সময় নিজেকে সামলায় যে, সে-ই বীর।", "বুখারি ৬১১৪"),
+    Pair("নিয়মিত আমল আল্লাহর প্রিয়, অল্প হলেও।", "বুখারি ৬৪৬৪"),
+    Pair("আল্লাহ সুন্দর, তিনি সৌন্দর্য ভালোবাসেন।", "মুসলিম ৯১"),
+    Pair("যে ধোঁকা দেয়, সে আমাদের দলভুক্ত নয়।", "মুসলিম ১০১"),
+    Pair("দুনিয়ায় থাকো মুসাফিরের মতো।", "বুখারি ৬৪১৬"),
+    Pair("সুস্থতা ও অবসরকে অনেকে কাজে লাগায় না।", "বুখারি ৬৪১২"),
+    Pair("সদকায় সম্পদ কমে না।", "মুসলিম ২৫৮৮"),
+    Pair("দানের হাত গ্রহণের হাতের চেয়ে উত্তম।", "বুখারি ১৪২৯"),
+    Pair("মনের ধনই আসল ধন।", "বুখারি ৬৪৪৬"),
+    Pair("সত্য নেকির পথ দেখায়।", "বুখারি ৬০৯৪"),
+    Pair("খেজুরের টুকরা দিয়ে হলেও আগুন থেকে বাঁচো।", "বুখারি ১৪১৭"),
+    Pair("ইলমের পথ জান্নাতের পথ সহজ করে।", "মুসলিম ২৬৯৯"),
+    Pair("নিজেদের মধ্যে সালাম ছড়িয়ে দাও।", "মুসলিম ৫৪"),
+    Pair("সাহরি খাও, সাহরিতে বরকত আছে।", "বুখারি ১৯২৩"),
+    Pair("সময়মতো নামাজ আল্লাহর প্রিয় আমল।", "বুখারি ৫২৭"),
+    Pair("মুমিনরা একে অপরের জন্য ইমারতের মতো।", "বুখারি ৪৮১"),
+    Pair("কোনো ভালো কাজকে তুচ্ছ ভেবো না।", "মুসলিম ২৬২৬"),
+    Pair("আল্লাহ দেখেন তোমাদের অন্তর ও আমল।", "মুসলিম ২৫৬৪"),
+    Pair("নিজের যা পছন্দ, ভাইয়ের জন্যও তা পছন্দ করো।", "বুখারি ১৩"),
+    Pair("যে মানুষকে দয়া করে না, আল্লাহ তাকে দয়া করেন না।", "বুখারি ৭৩৭৬"),
+    Pair("দুনিয়া মুমিনের কারাগার, কাফিরের জান্নাত।", "মুসলিম ২৯৫৬")
 )
 
 private fun bn(n: Any): String =
@@ -322,4 +409,9 @@ private fun toBangla(y: Int, m: Int, d: Int): BnDate {
         mo++
     }
     return BnDate(gy - 593, mo, diff + 1)
+}
+
+/** হাদিস ছাড়া উইজেট: বাকি সব একই */
+class NurNamaPlainWidgetProvider : NurNamaWidgetProvider() {
+    override val showHadith: Boolean = false
 }
