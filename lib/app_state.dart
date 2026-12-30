@@ -174,7 +174,10 @@ class AppState extends ChangeNotifier {
     if (v) await gps();
   }
 
-  Future<void> resched() => Notif.schedule(this);
+  Future<void> resched() async {
+    unawaited(syncWidget(this));
+    await Notif.schedule(this);
+  }
 
   Future<void> toggle(int i) async {
     on[i] = !on[i];
@@ -187,6 +190,7 @@ class AppState extends ChangeNotifier {
     adj = v.clamp(-2, 2).toInt();
     await sp.setInt('adj', adj);
     notifyListeners();
+    unawaited(syncWidget(this));
   }
 
   Future<void> setName(String n, String t) async {
@@ -264,18 +268,20 @@ class AppState extends ChangeNotifier {
     await _saveCustoms();
   }
 
-  Future<void> checkUpdate() async {
+  /// true = সার্ভার থেকে খোঁজ নেওয়া গেছে
+  Future<bool> checkUpdate() async {
     try {
       final r = await http
-          .get(Uri.parse('https://raw.githubusercontent.com/msmlike007-cmd/Nurnama/main/version.json'))
+          .get(Uri.parse('https://raw.githubusercontent.com/msmlike007-cmd/Nurnama/main/version.json?t=${DateTime.now().millisecondsSinceEpoch}'))
           .timeout(const Duration(seconds: 10));
-      if (r.statusCode != 200) return;
+      if (r.statusCode != 200) return false;
       final j = jsonDecode(utf8.decode(r.bodyBytes)) as Map<String, dynamic>;
-      if ((j['build'] as num) > kBuild) {
-        update = j;
-        notifyListeners();
-      }
-    } catch (_) {}
+      update = (j['build'] as num) > kBuild ? j : null;
+      notifyListeners();
+      return true;
+    } catch (_) {
+      return false;
+    }
   }
 
   List<bool> trk(DateTime d) => (sp.getString('trk_${dateKey(d)}') ?? '00000').split('').map((e) => e == '1').toList();

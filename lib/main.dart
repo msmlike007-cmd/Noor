@@ -121,6 +121,28 @@ Future<void> prayPopup(BuildContext ctx, AppState s) => showDialog(
       ),
     );
 
+Future<void> updateDialog(BuildContext ctx, AppState s) async {
+  final u = s.update;
+  if (u == null) return;
+  await showDialog(
+    context: ctx,
+    builder: (c) => AlertDialog(
+      title: Text('নতুন আপডেট: ${u['version']}'),
+      content: Text('${u['notes'] ?? ''}\n\n"আপডেট করুন" চাপুন, নতুন APK ডাউনলোড করে "Install/Update" চাপুন। অ্যাপ আনইনস্টল করতে হবে না।'),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(c), child: const Text('পরে')),
+        FilledButton(
+          onPressed: () {
+            Navigator.pop(c);
+            openUrl('${u['url']}');
+          },
+          child: const Text('আপডেট করুন'),
+        ),
+      ],
+    ),
+  );
+}
+
 class Shell extends StatefulWidget {
   final AppState s;
   const Shell(this.s, {super.key});
@@ -131,6 +153,7 @@ class Shell extends StatefulWidget {
 class _ShellState extends State<Shell> with WidgetsBindingObserver {
   int i = 0;
   bool _boot = false;
+  String _day = dateKey(now0());
 
   @override
   void initState() {
@@ -146,8 +169,15 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
       widget.s.refresh();
 
       // অ্যাপ আবার সামনে এলে হোম-স্ক্রিন উইজেটের তথ্যও আপডেট হবে।
+      // দিন বদলে গেলে আজানের অ্যালার্মও নতুন করে সেট হয়।
       if (widget.s.loaded) {
-        unawaited(syncWidget(widget.s));
+        final today = dateKey(now0());
+        if (_day != today) {
+          _day = today;
+          unawaited(widget.s.resched());
+        } else {
+          unawaited(syncWidget(widget.s));
+        }
       }
 
       // স্বয়ংক্রিয় লোকেশন চালু থাকলে নীরবে অবস্থান হালনাগাদ হবে।
@@ -184,8 +214,9 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
     }
     await Notif.ask();
     await s.resched();
-    await syncWidget(s);
-    s.checkUpdate();
+    await s.checkUpdate();
+    if (!mounted) return;
+    if (s.update != null) await updateDialog(context, s);
     if (!mounted) return;
     final en = await Notif.enabled();
     final k = dateKey(now0());

@@ -3,13 +3,13 @@ part of 'main.dart';
 // ═════════════ Constants ═════════════
 const kApp = 'নূরনামা';
 const kAzan = bool.fromEnvironment('AZAN');
-const kVersion = '2.2.1';
-const kBuild = 6;
+const kVersion = '2.3.0';
+const kBuild = 8;
 const green = Color(0xFF0B3D2E);
 const green2 = Color(0xFF14604A);
 const gold = Color(0xFFD4AF37);
 const cream = Color(0xFFFFF8E7);
-const linkFb = 'https://www.facebook.com/share/1E6ypLt8tZ/';
+const linkFb = 'https://www.facebook.com/share/1dLiKMJJGK/';
 const linkIg = 'https://www.instagram.com/md.masum366';
 const linkTg = 'https://t.me/MasumNoornama';
 

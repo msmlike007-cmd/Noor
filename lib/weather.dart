@@ -16,6 +16,33 @@ class Weather {
   Weather(this.temp, this.rainChance, this.hourly, this.daily);
 }
 
+Weather? _parseWeather(String body) {
+  try {
+    final j = jsonDecode(body) as Map<String, dynamic>;
+    final temp = (j['current']['temperature_2m'] as num).toDouble();
+
+    final d = j['daily'];
+    final dates = (d['time'] as List).map((e) => DateTime.parse(e as String)).toList();
+    final rains = (d['precipitation_probability_max'] as List).map((e) => ((e ?? 0) as num).toInt()).toList();
+    final maxs = (d['temperature_2m_max'] as List).map((e) => (e as num).toDouble()).toList();
+    final mins = (d['temperature_2m_min'] as List).map((e) => (e as num).toDouble()).toList();
+    final today = dOnly(now0());
+    final daily = <DayForecast>[
+      for (var i = 0; i < dates.length; i++)
+        if (!dates[i].isBefore(today)) DayForecast(dates[i], rains[i], maxs[i], mins[i]),
+    ];
+
+    // শুধু আজকের ২৪ ঘণ্টা
+    final all = (j['hourly']['precipitation_probability'] as List).map((e) => ((e ?? 0) as num).toInt()).toList();
+    final hourly = all.skip(math.max(0, daysBetween(dates.first, today)) * 24).take(24).toList();
+    final h = now0().hour;
+
+    return Weather(temp, h < hourly.length ? hourly[h] : 0, hourly, daily);
+  } catch (_) {
+    return null;
+  }
+}
+
 Future<Weather?> fetchWeather(double lat, double lon) async {
   try {
     final uri = Uri.parse(
@@ -26,55 +53,91 @@ Future<Weather?> fetchWeather(double lat, double lon) async {
         '&timezone=auto&forecast_days=16');
     final r = await http.get(uri).timeout(const Duration(seconds: 12));
     if (r.statusCode != 200) return null;
-    final j = jsonDecode(utf8.decode(r.bodyBytes)) as Map<String, dynamic>;
-
-    final temp = (j['current']['temperature_2m'] as num).toDouble();
-    final hourly = (j['hourly']['precipitation_probability'] as List).map((e) => (e as num).toInt()).toList();
-    final h = DateTime.now().hour;
-    final chance = h < hourly.length ? hourly[h] : 0;
-
-    final d = j['daily'];
-    final dates = (d['time'] as List).map((e) => DateTime.parse(e as String)).toList();
-    final rains = (d['precipitation_probability_max'] as List).map((e) => (e as num).toInt()).toList();
-    final maxs = (d['temperature_2m_max'] as List).map((e) => (e as num).toDouble()).toList();
-    final mins = (d['temperature_2m_min'] as List).map((e) => (e as num).toDouble()).toList();
-    final daily = <DayForecast>[
-      for (var i = 0; i < dates.length; i++) DayForecast(dates[i], rains[i], maxs[i], mins[i]),
-    ];
-
-    return Weather(temp, chance, hourly, daily);
+    final body = utf8.decode(r.bodyBytes);
+    final w = _parseWeather(body);
+    if (w != null) {
+      final sp = await SharedPreferences.getInstance();
+      await sp.setString('wx_body', body);
+    }
+    return w;
   } catch (_) {
     return null;
   }
 }
 
-class WeatherCard extends StatelessWidget {
+/// আবহাওয়া নিজে থেকেই হালনাগাদ হয়: প্রতি ১০ মিনিটে, আর ব্যর্থ হলে ৩০ সেকেন্ড পর আবার।
+/// ইন্টারনেট না থাকলে শেষবারের তথ্য দেখায়।
+class WeatherCard extends StatefulWidget {
   final AppState s;
   const WeatherCard(this.s, {super.key});
+  @override
+  State<WeatherCard> createState() => _WeatherCardState();
+}
+
+class _WeatherCardState extends State<WeatherCard> {
+  Weather? w;
+  Timer? timer;
+  String _loc = '';
+  DateTime? _ok, _try;
+  bool _busy = false;
+
+  @override
+  void initState() {
+    super.initState();
+    timer = Timer.periodic(const Duration(seconds: 5), (_) => _tick());
+    _start();
+  }
+
+  Future<void> _start() async {
+    final sp = await SharedPreferences.getInstance();
+    final body = sp.getString('wx_body');
+    if (body != null && mounted && w == null) setState(() => w = _parseWeather(body));
+    await _tick();
+  }
+
+  Future<void> _tick({bool force = false}) async {
+    if (_busy || !mounted) return;
+    final loc = '${widget.s.lat},${widget.s.lon}';
+    final now = DateTime.now();
+    final moved = loc != _loc;
+    final stale = _ok == null || now.difference(_ok!).inMinutes >= 10;
+    final waited = _try == null || now.difference(_try!).inSeconds >= 30;
+    if (!force && !moved && !(stale && waited)) return;
+    _busy = true;
+    _loc = loc;
+    _try = now;
+    final r = await fetchWeather(widget.s.lat, widget.s.lon);
+    _busy = false;
+    if (r != null) {
+      _ok = DateTime.now();
+      if (mounted) setState(() => w = r);
+    }
+  }
+
+  @override
+  void dispose() {
+    timer?.cancel();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
-    return FutureBuilder<Weather?>(
-      future: fetchWeather(s.lat, s.lon),
-      builder: (context, snap) {
-        final w = snap.data;
-        return Card(
-          child: ListTile(
-            onTap: w == null ? null : () => showWeatherDetail(context, w),
-            leading: const Icon(Icons.thermostat),
-            title: Text(w == null ? 'আবহাওয়া পাওয়া যায়নি' : '${bn(w.temp.round())}°C'),
-            subtitle: Text(w == null ? '' : 'বৃষ্টির সম্ভাবনা: ${bn(w.rainChance)}% (পূর্বাভাস)'),
-            trailing: const Icon(Icons.chevron_right),
-          ),
-        );
-      },
+    final x = w;
+    return Card(
+      child: ListTile(
+        onTap: x == null ? () => _tick(force: true) : () => showWeatherDetail(context, x),
+        leading: const Icon(Icons.thermostat),
+        title: Text(x == null ? 'আবহাওয়া পাওয়া যায়নি' : '${bn(x.temp.round())}°C'),
+        subtitle: Text(x == null ? '' : 'বৃষ্টির সম্ভাবনা: ${bn(x.rainChance)}% (পূর্বাভাস)'),
+        trailing: const Icon(Icons.chevron_right),
+      ),
     );
   }
 }
 
 void showWeatherDetail(BuildContext context, Weather w) {
   final now = DateTime.now().hour;
-  final maxRain = w.hourly.sublist(now).fold<int>(0, (a, b) => b > a ? b : a);
+  final maxRain = w.hourly.skip(now).fold<int>(0, (a, b) => b > a ? b : a);
   showModalBottomSheet(
     context: context,
     isScrollControlled: true,

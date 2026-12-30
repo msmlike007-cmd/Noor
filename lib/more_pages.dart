@@ -46,12 +46,33 @@ class MorePage extends StatelessWidget {
 }
 
 // ═════════════ Ramadan ═════════════
-class RamPage extends StatelessWidget {
+class RamPage extends StatefulWidget {
   final AppState s;
   const RamPage(this.s, {super.key});
+  @override
+  State<RamPage> createState() => _RamState();
+}
+
+class _RamState extends State<RamPage> {
+  int offset = 0; // ০ = চলতি বা আসন্ন রমজান
+  Timer? timer;
+
+  @override
+  void initState() {
+    super.initState();
+    // দিন বদলালে সূচি নিজে থেকেই হালনাগাদ হয়
+    timer = Timer.periodic(const Duration(minutes: 1), (_) => setState(() {}));
+  }
+
+  @override
+  void dispose() {
+    timer?.cancel();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
+    final s = widget.s;
     final today = dOnly(now0());
     var hy = hijri(today, s.adj).hYear;
     var st = hijriToG(hy, 9, 1, s.adj), en = hijriToG(hy, 10, 1, s.adj);
@@ -60,11 +81,20 @@ class RamPage extends StatelessWidget {
       st = hijriToG(hy, 9, 1, s.adj);
       en = hijriToG(hy, 10, 1, s.adj);
     }
+    if (offset != 0) {
+      hy += offset;
+      st = hijriToG(hy, 9, 1, s.adj);
+      en = hijriToG(hy, 10, 1, s.adj);
+    }
     final n = daysBetween(st, en);
     final toStart = daysBetween(today, st);
     const hd = TextStyle(fontWeight: FontWeight.w700);
 
-    return ListView(padding: const EdgeInsets.all(12), children: [
+    return RefreshIndicator(onRefresh: () async => setState(() => offset = 0), child: ListView(padding: const EdgeInsets.all(12), children: [
+      Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+        TextButton.icon(onPressed: offset > 0 ? () => setState(() => offset--) : null, icon: const Icon(Icons.chevron_left), label: const Text('আগের বছর')),
+        TextButton.icon(onPressed: offset < 20 ? () => setState(() => offset++) : null, icon: const Icon(Icons.chevron_right), label: const Text('পরের বছর')),
+      ]),
       Container(
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(gradient: const LinearGradient(colors: [green, green2]), borderRadius: BorderRadius.circular(24)),
@@ -72,7 +102,7 @@ class RamPage extends StatelessWidget {
           Text('রমজান ${bn(hy)} হিজরি', style: const TextStyle(color: gold, fontSize: 24, fontWeight: FontWeight.w700)),
           const SizedBox(height: 6),
           Text('প্রথম রোজা: ${bn(st.day)} ${enMonths[st.month - 1]} ${bn(st.year)} (${wdBn[st.weekday % 7]})', style: const TextStyle(color: Colors.white)),
-          Text(toStart > 0 ? 'আর ${bn(toStart)} দিন বাকি' : 'রমজান চলছে', style: const TextStyle(color: Colors.white70)),
+          Text(toStart > 0 ? 'আর ${bn(toStart)} দিন বাকি' : (today.isBefore(en) ? 'রমজান চলছে' : 'রমজান শেষ'), style: const TextStyle(color: Colors.white70)),
         ]),
       ),
       const SizedBox(height: 10),
@@ -105,7 +135,7 @@ class RamPage extends StatelessWidget {
         padding: const EdgeInsets.all(12),
         child: Text('চাঁদ দেখা সাপেক্ষে তারিখ ১ দিন আগে-পরে হতে পারে। সেটিংসে হিজরি তারিখ সমন্বয় করা যায়।', style: TextStyle(fontSize: 12, color: mute(context))),
       ),
-    ]);
+    ]));
   }
 }
 

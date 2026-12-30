@@ -98,6 +98,13 @@ class SetPage extends StatelessWidget {
               },
               child: const Text('১০ সেকেন্ড পর পরীক্ষা'),
             ),
+            OutlinedButton(
+              onPressed: () async {
+                final ok = await Notif.test(fajr: true);
+                if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(ok ? '১০ সেকেন্ড পর ফজরের আজান বাজবে' : 'অ্যালার্ম সেট করা যায়নি, অনুমতি দিন')));
+              },
+              child: const Text('ফজরের আজান পরীক্ষা'),
+            ),
           ]),
           const SizedBox(height: 6),
           Text('অ্যালার্ম ঠিকমতো বাজতে ফোনের ব্যাটারি সেটিংসে নূরনামাকে "Unrestricted/No restrictions" করুন এবং "Alarms & reminders" অনুমতি দিন।', style: TextStyle(fontSize: 12, color: mute(context))),
@@ -158,8 +165,13 @@ class AboutPage extends StatelessWidget {
       ),
       const SizedBox(height: 16),
       Center(child: OutlinedButton.icon(onPressed: () async {
-        await s.checkUpdate();
-        if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(s.update != null ? 'নতুন আপডেট পাওয়া গেছে, নামাজ পেজে দেখুন' : 'আপনার অ্যাপ সর্বশেষ সংস্করণে আছে')));
+        final ok = await s.checkUpdate();
+        if (!context.mounted) return;
+        if (s.update != null) {
+          await updateDialog(context, s);
+        } else {
+          ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(ok ? 'আপনার অ্যাপ সর্বশেষ সংস্করণে আছে' : 'খোঁজা যায়নি, ইন্টারনেট চালু করে আবার চেষ্টা করুন')));
+        }
       }, icon: const Icon(Icons.system_update), label: const Text('আপডেট খুঁজুন'))),
       const SizedBox(height: 10),
       Card(

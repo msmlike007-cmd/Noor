@@ -46,19 +46,21 @@ class Notif {
 
   static const _stop = AndroidNotificationAction('stop', 'বন্ধ করুন', cancelNotification: true, showsUserInterface: false);
 
-  static AndroidNotificationSound _alarmSound() =>
-      kAzan ? const RawResourceAndroidNotificationSound('azan') : const UriAndroidNotificationSound('content://settings/system/alarm_alert');
+  static AndroidNotificationSound _alarmSound(bool fajr) => kAzan
+      ? RawResourceAndroidNotificationSound(fajr ? 'azan_fajr' : 'azan')
+      : const UriAndroidNotificationSound('content://settings/system/alarm_alert');
 
   // আজান: স্পর্শ করলে বা সোয়াইপ করলে বন্ধ হয় না, শুধু "বন্ধ করুন" বাটনে বন্ধ হবে (৫ মিনিট পর নিজে সরে যাবে)
-  static NotificationDetails azanDetails() => NotificationDetails(
+  static NotificationDetails azanDetails({bool fajr = false}) => NotificationDetails(
         android: AndroidNotificationDetails(
-          kAzan ? 'azan_v3' : 'azan_alarm_v3',
-          'আজান',
+          // চ্যানেলের শব্দ পরে বদলানো যায় না, তাই ফজরের জন্য আলাদা চ্যানেল
+          kAzan ? (fajr ? 'azan_fajr_v1' : 'azan_v3') : 'azan_alarm_v3',
+          kAzan && fajr ? 'ফজরের আজান' : 'আজান',
           channelDescription: 'নামাজের ওয়াক্তে আজান',
           importance: Importance.max,
           priority: Priority.max,
           playSound: true,
-          sound: _alarmSound(),
+          sound: _alarmSound(fajr),
           audioAttributesUsage: AudioAttributesUsage.alarm,
           category: AndroidNotificationCategory.alarm,
           visibility: NotificationVisibility.public,
@@ -129,14 +131,16 @@ class Notif {
     await p.cancelAll();
     final now = DateTime.now();
     final base = dOnly(now);
-    for (var d = 0; d < 10; d++) {
+    // আজান ৩০ দিন আগে থেকে সেট থাকে; রিমাইন্ডার ও নিজের অ্যালার্ম ১০ দিন
+    // (ফোনে একটি অ্যাপের সর্বোচ্চ ৫০০টি অ্যালার্ম রাখা যায়)
+    for (var d = 0; d < 30; d++) {
       final day = base.add(Duration(days: d));
       final t = timesFor(day, s);
       for (var i = 0; i < 5; i++) {
         if (s.on[i] && t.five[i].isAfter(now)) {
-          await _at(100 + d * 10 + i, 'আজান - ${prayers[i]}', '${prayers[i]} নামাজের ওয়াক্ত হয়েছে', t.five[i], azanDetails());
+          await _at(100 + d * 10 + i, 'আজান - ${prayers[i]}', '${prayers[i]} নামাজের ওয়াক্ত হয়েছে', t.five[i], azanDetails(fajr: i == 0));
         }
-        if (s.remind && s.name.isNotEmpty) {
+        if (d < 10 && s.remind && s.name.isNotEmpty) {
           final w = t.five[i].add(const Duration(minutes: 15));
           if (w.isAfter(now)) {
             await _at(6000 + d * 10 + i, 'নামাজের খোঁজ', '${s.addr}, ${prayers[i]} নামাজ পড়েছেন তো?', w, prayedDetails(),
@@ -144,7 +148,7 @@ class Notif {
           }
         }
       }
-      for (var c = 0; c < s.customs.length; c++) {
+      for (var c = 0; d < 10 && c < s.customs.length; c++) {
         final a = s.customs[c];
         if (a['on'] != true) continue;
         final w = DateTime(day.year, day.month, day.day, a['h'] as int, a['m'] as int);
@@ -153,5 +157,6 @@ class Notif {
     }
   }
 
-  static Future<bool> test() => _at(9999, 'আজান পরীক্ষা', 'এটি একটি পরীক্ষামূলক আজান', DateTime.now().add(const Duration(seconds: 10)), azanDetails());
+  static Future<bool> test({bool fajr = false}) => _at(fajr ? 9998 : 9999, fajr ? 'ফজরের আজান পরীক্ষা' : 'আজান পরীক্ষা', 'এটি একটি পরীক্ষামূলক আজান',
+      DateTime.now().add(const Duration(seconds: 10)), azanDetails(fajr: fajr));
 }
